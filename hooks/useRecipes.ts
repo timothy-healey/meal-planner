@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDb, usePlanVersion } from '../providers/DatabaseProvider';
-import type { RecipeRow } from '../types/db';
+import type { RecipeRow, RecipeCompleteness, RecipeImageSource } from '../types/db';
 import type { Ingredient } from '../meal_plan.types';
 import { parseAmountString } from '../lib/amount';
 import { reDeriveActivePlan } from '../lib/plan/reDeriveActivePlan';
@@ -19,6 +19,11 @@ export interface Recipe {
   method_steps: string[];
   is_favourite: boolean;
   notes: string | null;
+  source_url: string | null;
+  creator: string | null;
+  completeness: RecipeCompleteness | null;
+  image_file: string | null;
+  image_source: RecipeImageSource | null;
 }
 
 function coerceIngredient(raw: { item: string; amount: unknown }): Ingredient {

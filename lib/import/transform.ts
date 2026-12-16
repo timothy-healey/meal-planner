@@ -59,6 +59,12 @@ export function transformPlan(plan: MealPlanInput): TransformResult {
     source: 'imported',
     notes: null,
     created_at: now,
+    source_url: null,
+    creator: null,
+    completeness: null,
+    image_file: null,
+    image_source: null,
+    image_url: null,
   }));
 
   const shoppingItems: ShoppingItemRow[] = plan.shopping_list.categories.flatMap(

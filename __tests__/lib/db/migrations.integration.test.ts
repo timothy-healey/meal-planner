@@ -53,12 +53,56 @@ function seedV6(db: InstanceType<typeof DatabaseSync>) {
     VALUES ('i1','p1','Fresh Produce',0,0,'Onion','2',1.5)`).run();
 }
 
+/** A v7 install: v6 plus the v7 columns, and a recipes table without the v8 ones. */
+function seedV7(db: InstanceType<typeof DatabaseSync>) {
+  seedV6(db);
+  db.exec(`
+    ALTER TABLE weekly_plans ADD COLUMN source TEXT NOT NULL DEFAULT 'imported';
+    ALTER TABLE shopping_items ADD COLUMN item_key TEXT;
+    ALTER TABLE shopping_items ADD COLUMN planned_qty TEXT;
+    CREATE TABLE recipes (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, meal_type TEXT NOT NULL,
+      servings INTEGER NOT NULL, calories_per_serve INTEGER NOT NULL,
+      protein_per_serve_g INTEGER NOT NULL, cook_method TEXT NOT NULL,
+      prep_minutes INTEGER NOT NULL, cook_minutes INTEGER NOT NULL,
+      ingredients_json TEXT NOT NULL, method_steps_json TEXT NOT NULL,
+      is_favourite INTEGER DEFAULT 0, source TEXT DEFAULT 'imported',
+      notes TEXT, created_at TEXT NOT NULL);
+    PRAGMA user_version = 7;
+  `);
+  db.prepare(`INSERT INTO recipes
+    (id, title, meal_type, servings, calories_per_serve, protein_per_serve_g,
+     cook_method, prep_minutes, cook_minutes, ingredients_json, method_steps_json, created_at)
+    VALUES ('r1','Soup','dinner',2,300,20,'stove',5,20,'[]','[]','2026-07-20')`).run();
+}
+
+const V8_RECIPE_COLUMNS = [
+  'source_url', 'creator', 'completeness', 'image_file', 'image_source', 'image_url',
+];
+
 describe('runMigrations against real SQLite', () => {
+  it('v8 adds provenance and image columns to recipes', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedV7(db);
+    await runMigrations(adapter(db) as never);
+    expect(columns(db, 'recipes')).toEqual(expect.arrayContaining(V8_RECIPE_COLUMNS));
+    const row = db.prepare('SELECT * FROM recipes WHERE id = ?').get('r1') as any;
+    for (const c of V8_RECIPE_COLUMNS) expect(row[c]).toBeNull();
+    expect(version(db)).toBe(8);
+  });
+
+  it('a fresh install reaches v8 with the new columns', async () => {
+    const db = new DatabaseSync(':memory:');
+    await runMigrations(adapter(db) as never);
+    expect(columns(db, 'recipes')).toEqual(expect.arrayContaining(V8_RECIPE_COLUMNS));
+    expect(version(db)).toBe(8);
+  });
+
   it('upgrades a v6 install without throwing', async () => {
     const db = new DatabaseSync(':memory:');
     seedV6(db);
     await expect(runMigrations(adapter(db) as never)).resolves.toBeUndefined();
-    expect(version(db)).toBe(7);
+    expect(version(db)).toBe(8);
   });
 
   it('adds the new columns to an existing shopping_items', async () => {
@@ -105,7 +149,7 @@ describe('runMigrations against real SQLite', () => {
   it('runs clean on a fresh install', async () => {
     const db = new DatabaseSync(':memory:');
     await expect(runMigrations(adapter(db) as never)).resolves.toBeUndefined();
-    expect(version(db)).toBe(7);
+    expect(version(db)).toBe(8);
     expect(columns(db, 'shopping_items')).toEqual(
       expect.arrayContaining(['item_key', 'planned_qty']));
   });
@@ -115,7 +159,7 @@ describe('runMigrations against real SQLite', () => {
     seedV6(db);
     await runMigrations(adapter(db) as never);
     await expect(runMigrations(adapter(db) as never)).resolves.toBeUndefined();
-    expect(version(db)).toBe(7);
+    expect(version(db)).toBe(8);
   });
 
   it('lets the partial index hold two null keys but not two equal ones', async () => {

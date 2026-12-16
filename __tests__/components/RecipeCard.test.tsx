@@ -19,6 +19,11 @@ const RECIPE: Recipe = {
   method_steps: [],
   is_favourite: false,
   notes: null,
+  source_url: null,
+  creator: null,
+  completeness: null,
+  image_file: null,
+  image_source: null,
 };
 
 describe('RecipeCard', () => {

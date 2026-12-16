@@ -77,7 +77,7 @@ describe('useBackup.saveBackup', () => {
     const [filename, mimeType] = mockCreateFile.mock.calls[0] as unknown as [string, string];
     expect(filename).toMatch(/^meal-planner-backup-\d{4}-\d{2}-\d{2}\.json$/);
     expect(mimeType).toBe('application/json');
-    expect(JSON.parse(mockWrite.mock.calls[0][0]).backup_version).toBe('2.1');
+    expect(JSON.parse(mockWrite.mock.calls[0][0]).backup_version).toBe('2.2');
   });
 
   it('reuses the remembered folder without prompting again', async () => {
@@ -245,13 +245,13 @@ describe('useBackup — v7 tables', () => {
     mockDb.getAllAsync.mockClear().mockResolvedValue([]);
   });
 
-  it('exports plan_recipes and item_category_map at backup_version 2.1', async () => {
+  it('exports plan_recipes and item_category_map at backup_version 2.2', async () => {
     const result = await mounted();
     await act(async () => { await result.current.saveBackup(); });
     const written = JSON.parse(mockWrite.mock.calls[0][0]);
     expect(written).toHaveProperty('plan_recipes');
     expect(written).toHaveProperty('item_category_map');
-    expect(written.backup_version).toBe('2.1');
+    expect(written.backup_version).toBe('2.2');
   });
 });
 
@@ -286,5 +286,61 @@ describe('useBackup — restore clears the v7 tables', () => {
       .filter((q: string) => q.startsWith('DELETE FROM'));
     expect(deletes).toContain('DELETE FROM plan_recipes');
     expect(deletes).toContain('DELETE FROM item_category_map');
+  });
+});
+
+describe('useBackup — recipe provenance and image columns (2.2)', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    mockWrite.mockClear();
+    mockPickDirectoryAsync.mockReset().mockResolvedValue({
+      uri: 'content://tree/downloads', name: 'Downloads',
+    });
+    mockDb.runAsync.mockClear().mockResolvedValue(undefined);
+    mockDb.getAllAsync.mockClear().mockResolvedValue([]);
+  });
+
+  async function restoreFrom(backup: object) {
+    const { File } = require('expo-file-system');
+    (File as jest.Mock).mockImplementationOnce(() => ({
+      uri: 'file:///x.json',
+      text: jest.fn().mockResolvedValue(JSON.stringify(backup)),
+    }));
+    require('expo-document-picker').getDocumentAsync.mockResolvedValue({
+      canceled: false, assets: [{ uri: 'file:///x.json' }],
+    });
+    const result = await mounted();
+    let preview: any;
+    await act(async () => { preview = await result.current.restoreBackup(); });
+    await act(async () => { await preview.execute(); });
+    return mockDb.runAsync.mock.calls.filter((c: any[]) => String(c[0]).includes('INTO recipes'));
+  }
+
+  it('exports backup_version 2.2', async () => {
+    const result = await mounted();
+    await act(async () => { await result.current.saveBackup(); });
+    expect(JSON.parse(mockWrite.mock.calls[0][0]).backup_version).toBe('2.2');
+  });
+
+  it('restores the new recipe columns', async () => {
+    const inserts = await restoreFrom({
+      backup_version: '2.2', weekly_plans: [],
+      recipes: [{ id: 'r1', title: 'Soup', image_file: 'x.jpg', completeness: 'amounts_estimated' }],
+    });
+    expect(inserts).toHaveLength(1);
+    const [sql, params] = inserts[0];
+    expect(sql).toContain('image_file');
+    expect(sql).toContain('completeness');
+    expect(params).toEqual(expect.arrayContaining(['x.jpg', 'amounts_estimated']));
+  });
+
+  it('restores a 2.1 backup whose recipes lack the new columns', async () => {
+    const inserts = await restoreFrom({
+      backup_version: '2.1', weekly_plans: [], recipes: [{ id: 'r1', title: 'Soup' }],
+    });
+    const [sql] = inserts[0];
+    for (const c of ['source_url', 'creator', 'completeness', 'image_file', 'image_source', 'image_url']) {
+      expect(sql).not.toContain(c);
+    }
   });
 });

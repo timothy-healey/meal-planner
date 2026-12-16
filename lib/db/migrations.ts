@@ -166,4 +166,18 @@ export async function runMigrations(db: SQLiteDatabase): Promise<void> {
     );
     await db.execAsync('PRAGMA user_version = 7');
   }
+
+  if (version < 8) {
+    // Recipe provenance and thumbnails. All nullable; fresh installs get them
+    // via SCHEMA_SQL, so the ALTERs are no-ops there.
+    for (const col of [
+      'source_url', 'creator', 'completeness', 'image_file', 'image_source', 'image_url',
+    ]) {
+      try {
+        await db.execAsync(`ALTER TABLE recipes ADD COLUMN ${col} TEXT`);
+      } catch {}
+    }
+    // (Task 2: the item-key rewrite goes here, before the version pragma.)
+    await db.execAsync('PRAGMA user_version = 8');
+  }
 }

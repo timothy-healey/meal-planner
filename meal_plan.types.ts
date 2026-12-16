@@ -1,6 +1,8 @@
 // Auto-generated types for meal_plan.json (schema v1.0)
 // Use: import type { MealPlan } from './meal_plan.types';
 
+import type { RecipeCompleteness } from './types/db';
+
 export interface MealPlan {
   schema_version: string;
   meta: Meta;
@@ -90,6 +92,20 @@ export interface Recipe {
   ingredients: Ingredient[];
   method_steps: string[];
   method?: string;                // Deprecated (v1.0). Kept for backward-compat loading of old plans.
+  source_url?: string;
+  creator?: string;
+  completeness?: RecipeCompleteness;
+  image_url?: string;
+  notes?: string;
+}
+
+/** A recipe in a recipes-only library file: no plan, so no asset slug required. */
+export type LibraryRecipe = Omit<Recipe, 'image_slug'> & { image_slug?: string };
+
+export interface RecipeLibrary {
+  schema_version: string;
+  kind: 'recipe_library';
+  recipes: LibraryRecipe[];
 }
 
 export type Unit = 'g' | 'kg' | 'mL' | 'L' | 'unit';
@@ -103,6 +119,7 @@ export interface Ingredient {
   item: string;
   amount: Amount;
   product_id?: string;
+  item_name?: string;
 }
 
 export interface PantryStaple {

@@ -14,7 +14,13 @@ export const SCHEMA_SQL = `
     is_favourite        INTEGER DEFAULT 0,
     source              TEXT DEFAULT 'imported',
     notes               TEXT,
-    created_at          TEXT NOT NULL
+    created_at          TEXT NOT NULL,
+    source_url          TEXT,
+    creator             TEXT,
+    completeness        TEXT,
+    image_file          TEXT,
+    image_source        TEXT,
+    image_url           TEXT
   );
 
   CREATE TABLE IF NOT EXISTS weekly_plans (

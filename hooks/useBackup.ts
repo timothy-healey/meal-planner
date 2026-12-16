@@ -62,7 +62,7 @@ export function useBackup(onRestore?: () => void) {
     ]);
 
     return {
-      backup_version: '2.1',
+      backup_version: '2.2',
       exported_at: new Date().toISOString(),
       recipes,
       weekly_plans: plans,
@@ -223,7 +223,8 @@ export function useBackup(onRestore?: () => void) {
         ...insertRows('recipes', backup.recipes ?? [],
           ['id','title','meal_type','servings','calories_per_serve','protein_per_serve_g',
            'cook_method','prep_minutes','cook_minutes','ingredients_json','method_steps_json',
-           'is_favourite','source','notes','created_at']),
+           'is_favourite','source','notes','created_at',
+           'source_url','creator','completeness','image_file','image_source','image_url']),
         ...insertRows('plan_recipes', backup.plan_recipes ?? [],
           ['id','plan_id','recipe_id','target_serves','sort_order']),
         ...insertRows('item_category_map', backup.item_category_map ?? [],
