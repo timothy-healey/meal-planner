@@ -213,4 +213,16 @@ describe('useImportRecipes — pictures', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(result.current.status).toEqual({ type: 'success', message: 'Added 41 recipes, updated 13.' });
   });
+
+  it.each([
+    [1, 2],
+    [0, 1],
+  ])('with %i picture(s) saved, bumps the plan version %i time(s)', async (saved, bumps) => {
+    (readPickedJson as jest.Mock).mockResolvedValue({
+      schema_version: '1', kind: 'recipe_library', recipes: [withUrl('a', 'https://x/a.jpg')],
+    });
+    (fetchRecipeImages as jest.Mock).mockResolvedValue({ saved, failed: 1 - saved });
+    await run();
+    expect(mockBump).toHaveBeenCalledTimes(bumps);
+  });
 });

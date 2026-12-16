@@ -84,4 +84,14 @@ describe('useImport — pictures', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(result.current.status).toEqual({ type: 'success', message: 'Plan loaded — 1 items, 2 recipes' });
   });
+
+  it.each([
+    [1, 2],
+    [0, 1],
+  ])('with %i picture(s) saved, bumps the plan version %i time(s)', async (saved, bumps) => {
+    (readPickedJson as jest.Mock).mockResolvedValue(plan({ id: 'a', image_url: 'https://x/a.jpg' }));
+    (fetchRecipeImages as jest.Mock).mockResolvedValue({ saved, failed: 1 - saved });
+    await run();
+    expect(mockBump).toHaveBeenCalledTimes(bumps);
+  });
 });

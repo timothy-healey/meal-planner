@@ -71,8 +71,9 @@ export function useImportRecipes(onSuccess?: () => void) {
     }
     bumpPlanVersion();
 
-    const message = await fetchImportedPictures(
+    const { message, saved } = await fetchImportedPictures(
       db, incoming, `Added ${plural(result.added.length)}, updated ${result.updated.length}.`, setStatus);
+    if (saved > 0) bumpPlanVersion(); // so screens show the new pictures
     setStatus({ type: 'success', message });
     onSuccess?.();
   }, [db, bumpPlanVersion, onSuccess]);

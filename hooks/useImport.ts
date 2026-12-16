@@ -16,30 +16,31 @@ export type ImportStatus =
 
 /**
  * After an import commits: downloads the pictures its recipes name, showing `message` meanwhile,
- * and returns `message` with a note of any that failed. Never throws: the import already succeeded.
+ * and returns `message` with a note of any that failed, plus how many were saved.
+ * Never throws: the import already succeeded.
  */
 export async function fetchImportedPictures(
   db: SQLiteDatabase,
   recipes: readonly { id: string; image_url?: unknown }[],
   message: string,
   setStatus: (status: ImportStatus) => void,
-): Promise<string> {
+): Promise<{ message: string; saved: number }> {
   const requests: ImageRequest[] = recipes.flatMap((r) =>
     typeof r.image_url === 'string' && r.image_url.trim()
       ? [{ recipeId: r.id, imageUrl: r.image_url.trim() }]
       : [],
   );
-  if (requests.length === 0) return message;
+  if (requests.length === 0) return { message, saved: 0 };
 
   const sentence = message.endsWith('.') ? message : `${message}.`;
   setStatus({ type: 'loading', message: `${sentence} Fetching pictures…` });
   try {
-    const { failed } = await fetchRecipeImages(db, requests);
-    if (failed === 0) return message;
-    return `${sentence} ${failed} picture${failed === 1 ? '' : 's'} couldn't be downloaded.`;
+    const { saved, failed } = await fetchRecipeImages(db, requests);
+    if (failed === 0) return { message, saved };
+    return { message: `${sentence} ${failed} picture${failed === 1 ? '' : 's'} couldn't be downloaded.`, saved };
   } catch (e) {
     console.warn('Fetching recipe pictures after import failed', e);
-    return message;
+    return { message, saved: 0 };
   }
 }
 
@@ -119,11 +120,12 @@ export function useImport(onSuccess?: () => void) {
 
     const itemCount = shoppingItems.length;
     const recipeCount = recipes.length;
-    const message = await fetchImportedPictures(
+    const { message, saved } = await fetchImportedPictures(
       db, plan.recipes, `Plan loaded — ${itemCount} items, ${recipeCount} recipes`, setStatus);
+    if (saved > 0) bumpPlanVersion(); // so screens show the new pictures
     setStatus({ type: 'success', message });
     onSuccess?.();
-  }, [db, onSuccess]);
+  }, [db, bumpPlanVersion, onSuccess]);
 
   return { importPlan, status };
 }
