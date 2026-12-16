@@ -86,7 +86,7 @@ Do not add fields not in the schema. Do not skip required fields.
 2. **`meal_plan.json`** from the previous week — optional but recommended.
    Lets Claude vary the meals instead of accidentally repeating them.
 3. **`claude_context.json`** — optional. In the app, go to Settings → "Copy
-   Claude Context" and paste the result as a file/attachment in the chat.
+   context for Claude" and paste the result as a file/attachment in the chat.
    It lists last week's confirmed purchases with `product_id` for items
    tagged in your catalog, so Claude can reuse those ids on matching
    ingredients in the new plan. It also carries `item_names`, the generic names

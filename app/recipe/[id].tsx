@@ -139,7 +139,19 @@ export default function RecipeDetailScreen() {
       ? await ImagePicker.launchImageLibraryAsync(options)
       : await ImagePicker.launchCameraAsync(options);
     if (result.canceled || !result.assets[0]) return;
-    await setImage(recipe.id, result.assets[0].uri);
+    try {
+      await setImage(recipe.id, result.assets[0].uri);
+    } catch {
+      Alert.alert("Couldn't save that picture.");
+    }
+  }
+
+  async function dropImage(recipeId: string) {
+    try {
+      await removeImage(recipeId);
+    } catch {
+      Alert.alert("Couldn't remove that picture.");
+    }
   }
 
   function openPhotoMenu() {
@@ -149,7 +161,7 @@ export default function RecipeDetailScreen() {
       { text: 'Choose photo', onPress: () => { pickImage('library'); } },
       { text: 'Take photo', onPress: () => { pickImage('camera'); } },
       ...(recipe.image_file
-        ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => { removeImage(recipe.id); } }]
+        ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => { dropImage(recipe.id); } }]
         : []),
       { text: 'Cancel', style: 'cancel' as const },
     ]);

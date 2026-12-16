@@ -8,7 +8,7 @@ prices, cook, and tag nutrition against a growing product catalog.
 
 ## Stack
 TypeScript · React Native 0.85 / Expo SDK 56 · expo-router · expo-sqlite (10 tables,
-`PRAGMA user_version` 7, v8 proposed, forward-only migrations) · AsyncStorage (aisle-walking order,
+`PRAGMA user_version` 8, forward-only migrations) · AsyncStorage (aisle-walking order,
 backup folder) · Jest + @testing-library/react-native.
 
 ## Bounded contexts

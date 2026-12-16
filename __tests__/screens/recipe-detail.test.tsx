@@ -457,6 +457,25 @@ describe('RecipeDetailScreen — photo', () => {
       expect.objectContaining({ allowsEditing: true, aspect: [1, 1] }));
   });
 
+  it("tells you when the picture couldn't be saved", async () => {
+    mockPicker.requestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: true });
+    mockPicker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///p.jpg' }] });
+    mockSetImage.mockRejectedValueOnce(new Error('disk full'));
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add photo'));
+    buttons()[0].onPress!();
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Couldn't save that picture."));
+  });
+
+  it("tells you when the picture couldn't be removed", async () => {
+    mockRecipesState.current = [{ ...mockRecipeBase, image_file: 'r1.jpg' }];
+    mockRemoveImage.mockRejectedValueOnce(new Error('locked'));
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Change photo'));
+    buttons()[2].onPress!();
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Couldn't remove that picture."));
+  });
+
   it('changes nothing when the picker is cancelled', async () => {
     mockPicker.requestCameraPermissionsAsync.mockResolvedValue({ granted: true });
     mockPicker.launchCameraAsync.mockResolvedValue({ canceled: true, assets: null });

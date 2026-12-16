@@ -9,7 +9,7 @@ their captions and links) with the files below, and Claude writes one file,
 1. **`recipe_library.schema.json`**: REQUIRED. The structure the output MUST follow exactly.
 2. **`recipe_library.example.json`**: optional. Two finished recipes to copy the style from.
 3. **`claude_context.json`**: strongly recommended. In the app, go to Settings, "Copy
-   Claude Context", and paste the result as a file. Its `item_names` list holds every
+   context for Claude", and paste the result as a file. Its `item_names` list holds every
    generic name the app already knows, and its `recipes` list is the whole library
    (so Claude can reuse ids and spot duplicates).
 

@@ -15,6 +15,7 @@ import { useProducts } from '../hooks/useProducts';
 import { planItemKeys, sharedItems, type SharedItems } from '../lib/plan/overlap';
 import type { ProductItemName } from '../lib/catalog/itemKey';
 import { useShoppingItems } from '../hooks/useShoppingItems';
+import { usePlanVersion } from '../providers/DatabaseProvider';
 import { colors, radius, spacing } from '../constants/tokens';
 
 interface Props {
@@ -30,8 +31,9 @@ export function SelfBuiltPlanView({ planId }: Props) {
   const { buildPlan } = useBuildPlan();
   const { getAll } = useProducts();
 
-  // Products load once per mount. If that fails the hint just degrades:
-  // every ingredient falls back to its own name.
+  // Products reload when the plan version bumps (tagging or renaming a product). If that
+  // fails the hint just degrades: every ingredient falls back to its own name.
+  const { planVersion } = usePlanVersion();
   const [productNames, setProductNames] = useState<Map<string, string>>(() => new Map());
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +43,7 @@ export function SelfBuiltPlanView({ planId }: Props) {
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [getAll]);
+  }, [getAll, planVersion]);
   const productItemName = useMemo<ProductItemName>(
     () => (id) => productNames.get(id) ?? null,
     [productNames],

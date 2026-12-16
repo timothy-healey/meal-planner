@@ -58,7 +58,7 @@ function distinctItemNames(names: Iterable<string | null | undefined>): string[]
   return [...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, name]) => name);
 }
 
-export async function buildClaudeContext(db: SQLiteDatabase, planId: string): Promise<string> {
+export async function buildClaudeContext(db: SQLiteDatabase, planId: string | null): Promise<string> {
   const plan = await db.getFirstAsync<{ week_starting: string }>(
     'SELECT week_starting FROM weekly_plans WHERE id = ?',
     [planId]
