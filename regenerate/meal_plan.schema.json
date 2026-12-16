@@ -20,7 +20,7 @@
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "1.3",
+      "const": "1.4",
       "description": "Schema version. Must match for app compatibility."
     },
     "meta": {
@@ -294,6 +294,11 @@
                 "item": {
                   "type": "string"
                 },
+                "item_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional. The generic name: lowercase, singular, no prep, no brand, no quantity (\"chicken breast\", \"spring onion\"). Reuse a name from `item_names` in the context export whenever one fits. Omit when unknown; never null."
+                },
                 "product_id": {
                   "type": "string",
                   "minLength": 1,
@@ -345,6 +350,27 @@
           "method": {
             "type": "string",
             "description": "Deprecated (v1.0). Use method_steps instead. Kept for backward-compat loading of old plans."
+          },
+          "source_url": {
+            "type": "string",
+            "description": "Optional. Link to the reel or creator page. Omit when unknown; never null."
+          },
+          "creator": {
+            "type": "string",
+            "description": "Optional. The creator's handle, e.g. \"hermanathome\". Omit when unknown; never null."
+          },
+          "completeness": {
+            "type": "string",
+            "enum": ["full", "creator_site", "method_filled", "amounts_missing", "amounts_estimated", "incomplete"],
+            "description": "Optional. How complete the capture is. See HOW_TO_CAPTURE_RECIPES.md. Omit when unknown; never null."
+          },
+          "image_url": {
+            "type": "string",
+            "description": "Optional. The reel's cover image URL. These expire within a day or two, so import soon. Omit when unknown; never null."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Optional. Capture notes, including what was estimated. Omit when empty; never null."
           }
         }
       }

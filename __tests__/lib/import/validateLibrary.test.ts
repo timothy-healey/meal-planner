@@ -1,5 +1,6 @@
 import { validateRecipeLibrary } from '../../../lib/import/validateLibrary';
 import { ValidationError } from '../../../lib/import/validate';
+import example from '../../../regenerate/recipe_library.example.json';
 
 const recipe = (over: Record<string, unknown> = {}) => ({
   id: 'beef_stew', title: 'Beef stew', meal_type: 'dinner', servings: 4,
@@ -62,5 +63,9 @@ describe('validateRecipeLibrary', () => {
 
   it('rejects duplicate ids', () => {
     expect(msg(lib([recipe(), recipe()]))).toBe('Recipe "beef_stew" appears twice.');
+  });
+
+  it('accepts the example file Claude is shown', () => {
+    expect(msg(example)).toBeNull();
   });
 });
