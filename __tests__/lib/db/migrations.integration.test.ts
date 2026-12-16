@@ -76,6 +76,55 @@ function seedV7(db: InstanceType<typeof DatabaseSync>) {
     VALUES ('r1','Soup','dinner',2,300,20,'stove',5,20,'[]','[]','2026-07-20')`).run();
 }
 
+/**
+ * v7 Catalog and shopping state keyed the old way, `product:<id>`. Two
+ * products share a generic name; p9 no longer exists; p3's item_name is blank.
+ */
+function seedV7Keys(db: InstanceType<typeof DatabaseSync>) {
+  db.exec(`
+    CREATE TABLE products (
+      id TEXT PRIMARY KEY, brand TEXT NOT NULL, product_name TEXT NOT NULL,
+      item_name TEXT NOT NULL, basis TEXT NOT NULL DEFAULT 'per_100g',
+      cal_per_basis REAL, protein_per_basis REAL, carbs_per_basis REAL,
+      fat_per_basis REAL, updated_at TEXT NOT NULL, UNIQUE (brand, product_name));
+    CREATE TABLE item_category_map (
+      item_key TEXT PRIMARY KEY, category TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE UNIQUE INDEX idx_shopping_item_key
+      ON shopping_items(plan_id, item_key) WHERE item_key IS NOT NULL;
+  `);
+  const product = db.prepare(`INSERT INTO products
+    (id, brand, product_name, item_name, updated_at) VALUES (?, ?, ?, ?, '2026-01-01')`);
+  product.run('p1', 'Coles', 'Breast fillets', 'Chicken breast');
+  product.run('p2', 'Steggles', 'Frozen breast', 'Chicken breast');
+  product.run('p3', 'Woolies', 'Mystery', '   ');
+
+  const learn = db.prepare(
+    'INSERT INTO item_category_map (item_key, category, updated_at) VALUES (?, ?, ?)');
+  learn.run('product:p1', 'Meat & Poultry', '2026-01-01');
+  learn.run('product:p2', 'Frozen', '2026-02-01');
+  learn.run('product:p3', 'Pantry', '2026-03-01');
+  learn.run('product:p9', 'Pantry', '2026-03-01');
+  learn.run('name:onion', 'Fresh Produce', '2026-01-01');
+
+  db.prepare(`INSERT INTO weekly_plans
+    (id, week_starting, is_active, meta_json, strategy_json, days_json, batch_plan_json,
+     created_at, source)
+    VALUES ('w1','2026-12-14',1,'{}','{}','[]','[]','2026-12-14','self_built')`).run();
+  const item = db.prepare(`INSERT INTO shopping_items
+    (id, plan_id, category, category_order, item_order, name, qty, estimated_price,
+     is_checked, item_key, planned_qty)
+    VALUES (?, 'w1', 'Meat & Poultry', 0, 0, ?, '500 g', 0, ?, ?, '500 g')`);
+  item.run('s1', 'Chicken breast', 1, 'product:p1');
+  item.run('s2', 'Chicken breast', 0, 'product:p2');
+  item.run('s3', 'Rice, jasmine', 0, 'product:p3');
+  item.run('s4', 'Tuna (in springwater)', 0, 'product:p9');
+  item.run('s5', 'Onion', 0, 'name:onion');
+}
+
+function rows(db: InstanceType<typeof DatabaseSync>, sql: string): any[] {
+  return db.prepare(sql).all();
+}
+
 const V8_RECIPE_COLUMNS = [
   'source_url', 'creator', 'completeness', 'image_file', 'image_source', 'image_url',
 ];
@@ -91,6 +140,72 @@ describe('runMigrations against real SQLite', () => {
     expect(version(db)).toBe(8);
   });
 
+  it('v8 rewrites product keys to generic-name keys', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedV7(db);
+    seedV7Keys(db);
+    await runMigrations(adapter(db) as never);
+
+    // Learned categories: p1 and p2 collide, the later updated_at wins. A
+    // missing product (p9) or a blank item_name (p3) has no generic name.
+    expect(rows(db, 'SELECT item_key, category FROM item_category_map ORDER BY item_key'))
+      .toEqual([
+        { item_key: 'name:chicken breast', category: 'Frozen' },
+        { item_key: 'name:onion', category: 'Fresh Produce' },
+      ]);
+
+    // Shopping lines: the unchecked duplicate survives; the rest fall back to
+    // the row's own name.
+    expect(rows(db, `SELECT id, item_key, is_checked FROM shopping_items
+                      WHERE plan_id = 'w1' ORDER BY id`))
+      .toEqual([
+        { id: 's2', item_key: 'name:chicken breast', is_checked: 0 },
+        { id: 's3', item_key: 'name:rice', is_checked: 0 },
+        { id: 's4', item_key: 'name:tuna', is_checked: 0 },
+        { id: 's5', item_key: 'name:onion', is_checked: 0 },
+      ]);
+    expect(rows(db, "SELECT 1 FROM shopping_items WHERE item_key LIKE 'product:%'"))
+      .toHaveLength(0);
+  });
+
+  it('v8 keeps an existing name-keyed row when a product key collides with it', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedV7(db);
+    seedV7Keys(db);
+    // An untagged "Chicken breast" ingredient was already on the list, and its
+    // learned category is the newest of the three.
+    db.prepare(`INSERT INTO item_category_map (item_key, category, updated_at)
+                VALUES ('name:chicken breast', 'Deli', '2026-06-01')`).run();
+    db.prepare(`INSERT INTO shopping_items
+      (id, plan_id, category, category_order, item_order, name, qty, estimated_price,
+       is_checked, item_key, planned_qty)
+      VALUES ('s0', 'w1', 'Deli', 0, 0, 'Chicken breast', '200 g', 0, 0,
+              'name:chicken breast', '200 g')`).run();
+    await runMigrations(adapter(db) as never);
+
+    expect(rows(db, `SELECT category FROM item_category_map
+                      WHERE item_key = 'name:chicken breast'`))
+      .toEqual([{ category: 'Deli' }]);
+    expect(rows(db, "SELECT 1 FROM item_category_map WHERE item_key LIKE 'product:%'"))
+      .toHaveLength(0);
+    // Three unchecked/checked candidates for one key: one row survives, unchecked.
+    expect(rows(db, `SELECT is_checked FROM shopping_items
+                      WHERE plan_id = 'w1' AND item_key = 'name:chicken breast'`))
+      .toEqual([{ is_checked: 0 }]);
+    expect(rows(db, "SELECT 1 FROM shopping_items WHERE item_key LIKE 'product:%'"))
+      .toHaveLength(0);
+  });
+
+  it('reports the version it started from', async () => {
+    const upgraded = new DatabaseSync(':memory:');
+    seedV7(upgraded);
+    await expect(runMigrations(adapter(upgraded) as never)).resolves.toEqual({ fromVersion: 7 });
+    await expect(runMigrations(adapter(upgraded) as never)).resolves.toEqual({ fromVersion: 8 });
+
+    const fresh = new DatabaseSync(':memory:');
+    await expect(runMigrations(adapter(fresh) as never)).resolves.toEqual({ fromVersion: 0 });
+  });
+
   it('a fresh install reaches v8 with the new columns', async () => {
     const db = new DatabaseSync(':memory:');
     await runMigrations(adapter(db) as never);
@@ -101,7 +216,7 @@ describe('runMigrations against real SQLite', () => {
   it('upgrades a v6 install without throwing', async () => {
     const db = new DatabaseSync(':memory:');
     seedV6(db);
-    await expect(runMigrations(adapter(db) as never)).resolves.toBeUndefined();
+    await expect(runMigrations(adapter(db) as never)).resolves.toBeDefined();
     expect(version(db)).toBe(8);
   });
 
@@ -148,7 +263,7 @@ describe('runMigrations against real SQLite', () => {
 
   it('runs clean on a fresh install', async () => {
     const db = new DatabaseSync(':memory:');
-    await expect(runMigrations(adapter(db) as never)).resolves.toBeUndefined();
+    await expect(runMigrations(adapter(db) as never)).resolves.toBeDefined();
     expect(version(db)).toBe(8);
     expect(columns(db, 'shopping_items')).toEqual(
       expect.arrayContaining(['item_key', 'planned_qty']));
@@ -158,7 +273,7 @@ describe('runMigrations against real SQLite', () => {
     const db = new DatabaseSync(':memory:');
     seedV6(db);
     await runMigrations(adapter(db) as never);
-    await expect(runMigrations(adapter(db) as never)).resolves.toBeUndefined();
+    await expect(runMigrations(adapter(db) as never)).resolves.toBeDefined();
     expect(version(db)).toBe(8);
   });
 

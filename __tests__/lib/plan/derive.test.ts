@@ -6,7 +6,7 @@ const g = (value: number): Amount => ({ kind: 'measured', value, unit: 'g' });
 
 const lookups: DeriveLookups = {
   categoryFor: () => 'Unsorted',
-  displayNameFor: () => null,
+  productItemName: () => null,
 };
 
 function entry(over: Partial<PlanRecipeEntry> = {}): PlanRecipeEntry {
@@ -38,10 +38,78 @@ describe('buildLines', () => {
     const lines = buildLines([
       entry({ recipe: { id: 'r1', servings: 4, ingredients: [{ item: 'Mince', amount: g(500), product_id: 'p1' }] } }),
       entry({ sortOrder: 1, recipe: { id: 'r2', servings: 4, ingredients: [{ item: 'Beef mince lean', amount: g(300), product_id: 'p1' }] } }),
-    ], lookups);
+    ], { ...lookups, productItemName: (id) => (id === 'p1' ? 'Beef mince' : null) });
     expect(lines).toHaveLength(1);
     expect(lines[0].qty).toBe('800 g');
-    expect(lines[0].itemKey).toBe('product:p1');
+    expect(lines[0].itemKey).toBe('name:beef mince');
+  });
+
+  it('merges two differently written ingredients that share a generic name', () => {
+    const lines = buildLines([
+      entry({ recipe: { id: 'r1', servings: 4, ingredients: [
+        { item: 'Boneless chicken thigh, cubed', item_name: 'chicken thigh', amount: g(500) },
+      ] } }),
+      entry({ sortOrder: 1, recipe: { id: 'r2', servings: 4, ingredients: [
+        { item: 'Chicken thigh fillets', item_name: 'chicken thigh', amount: g(300) },
+      ] } }),
+    ], lookups);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].itemKey).toBe('name:chicken thigh');
+    expect(lines[0].qty).toBe('800 g');
+    expect(lines[0].name).toBe('Chicken thigh');
+  });
+
+  it('merges a tagged and an untagged ingredient with the same generic name', () => {
+    const lines = buildLines([
+      entry({ recipe: { id: 'r1', servings: 4, ingredients: [
+        { item: 'Coles breast fillets', amount: g(500), product_id: 'p1' },
+      ] } }),
+      entry({ sortOrder: 1, recipe: { id: 'r2', servings: 4, ingredients: [
+        { item: 'Chicken breast, diced', amount: g(300) },
+      ] } }),
+    ], { ...lookups, productItemName: (id) => (id === 'p1' ? 'chicken breast' : null) });
+    expect(lines).toHaveLength(1);
+    expect(lines[0].name).toBe('Chicken breast');
+  });
+
+  it("prefers a product's generic name over an ingredient's item_name in the same bucket", () => {
+    const lines = buildLines([
+      entry({ recipe: { id: 'r1', servings: 4, ingredients: [
+        { item: 'Chicken breast, diced', item_name: 'chicken breast', amount: g(300) },
+      ] } }),
+      entry({ sortOrder: 1, recipe: { id: 'r2', servings: 4, ingredients: [
+        { item: 'Breast fillets', amount: g(500), product_id: 'p1' },
+      ] } }),
+    ], { ...lookups, productItemName: (id) => (id === 'p1' ? 'Chicken Breast' : null) });
+    expect(lines).toHaveLength(1);
+    expect(lines[0].name).toBe('Chicken Breast');
+  });
+
+  it('takes the display name from the first generic name by sort order then index', () => {
+    // Both normalise to "spring onion"; only the written form differs.
+    const lines = buildLines([
+      entry({ sortOrder: 1, recipe: { id: 'r2', servings: 4, ingredients: [
+        { item: 'Shallots', item_name: 'Spring onion', amount: g(20) },
+      ] } }),
+      entry({ sortOrder: 0, recipe: { id: 'r1', servings: 4, ingredients: [
+        { item: 'Garlic', amount: g(5) },
+        { item: 'Scallions, sliced', item_name: 'spring onion (green part)', amount: g(10) },
+        { item: 'Green onion', item_name: 'spring onion', amount: g(10) },
+      ] } }),
+    ], lookups);
+    const onion = lines.find((l) => l.itemKey === 'name:spring onion')!;
+    expect(onion.qty).toBe('40 g');
+    expect(onion.name).toBe('Spring onion (green part)');
+  });
+
+  it('ignores a blank product name and uses the shortest raw name', () => {
+    const lines = buildLines([
+      entry({ recipe: { id: 'r1', servings: 4, ingredients: [
+        { item: 'Rice, jasmine', amount: g(200), product_id: 'p1' },
+        { item: 'Tuna in springwater', amount: g(100), product_id: 'p2' },
+      ] } }),
+    ], { ...lookups, productItemName: () => '  ' });
+    expect(lines.map((l) => l.name).sort()).toEqual(['Rice, jasmine', 'Tuna in springwater']);
   });
 
   it('uses the shortest raw name for a name-keyed bucket', () => {
@@ -63,9 +131,23 @@ describe('buildLines', () => {
   it('prefers the curated product name when one exists', () => {
     const lines = buildLines(
       [entry({ recipe: { id: 'r1', servings: 4, ingredients: [{ item: 'Mince', amount: g(500), product_id: 'p1' }] } })],
-      { ...lookups, displayNameFor: (k) => (k === 'product:p1' ? 'Beef mince' : null) },
+      { ...lookups, productItemName: (id) => (id === 'p1' ? 'beef mince' : null) },
     );
     expect(lines[0].name).toBe('Beef mince');
+  });
+
+  it('gives the category lookup the shortest raw name, not the generic name', () => {
+    const seen: string[] = [];
+    buildLines(
+      [entry({ recipe: { id: 'r1', servings: 4, ingredients: [
+        { item: 'Mince', amount: g(500), product_id: 'p1' },
+      ] } })],
+      {
+        productItemName: () => 'beef mince',
+        categoryFor: (_k, name) => { seen.push(name); return 'Unsorted'; },
+      },
+    );
+    expect(seen).toEqual(['Mince']);
   });
 
   it('applies the category lookup', () => {

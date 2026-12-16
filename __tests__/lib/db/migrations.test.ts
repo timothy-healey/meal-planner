@@ -2,16 +2,22 @@ import { runMigrations } from '../../../lib/db/migrations';
 
 const mockDb = {
   execAsync: jest.fn().mockResolvedValue(undefined),
-  getAllAsync: jest.fn().mockResolvedValue([{ user_version: 0 }]),
+  getAllAsync: jest.fn(),
   runAsync: jest.fn().mockResolvedValue(undefined),
 };
+
+/** Answer the version PRAGMA with `v`; every other read finds no rows. */
+function atVersion(v: number) {
+  mockDb.getAllAsync.mockImplementation(async (sql: string) =>
+    (sql.includes('user_version') ? [{ user_version: v }] : []));
+}
 
 describe('runMigrations', () => {
   beforeEach(() => {
     mockDb.execAsync.mockClear();
     mockDb.getAllAsync.mockClear();
     mockDb.runAsync.mockClear();
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 0 }]);
+    atVersion(0);
   });
 
   it('calls execAsync with SQL containing all core table names', async () => {
@@ -24,14 +30,14 @@ describe('runMigrations', () => {
   });
 
   it('runs version-1 migration on a fresh database', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 0 }]);
+    atVersion(0);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).toContain('user_version = 1');
   });
 
   it('skips version-1 migration when already at version 1', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 1 }]);
+    atVersion(1);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).not.toContain('DROP COLUMN');
@@ -61,35 +67,35 @@ describe('runMigrations', () => {
   });
 
   it('runs version-6 migration on a v5 database', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 5 }]);
+    atVersion(5);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).toContain('user_version = 6');
   });
 
   it('skips version-6 migration when already at version 6', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 6 }]);
+    atVersion(6);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).not.toContain('user_version = 6');
   });
 
   it('runs version-2 migration on a v1 database', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 1 }]);
+    atVersion(1);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).toContain('user_version = 2');
   });
 
   it('skips version-2 migration when already at version 2', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 2 }]);
+    atVersion(2);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).not.toContain('user_version = 2');
   });
 
   it('runs version-4 migration on a v3 database (adds status column)', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 3 }]);
+    atVersion(3);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).toContain("ALTER TABLE purchase_history ADD COLUMN status TEXT NOT NULL DEFAULT 'confirmed'");
@@ -97,14 +103,14 @@ describe('runMigrations', () => {
   });
 
   it('skips version-4 migration when already at version 4', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 4 }]);
+    atVersion(4);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).not.toContain('ADD COLUMN status');
   });
 
   it('runs version-5 migration on a v4 database (adds notes column to recipes)', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 4 }]);
+    atVersion(4);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).toContain('ALTER TABLE recipes ADD COLUMN notes TEXT');
@@ -112,7 +118,7 @@ describe('runMigrations', () => {
   });
 
   it('skips version-5 migration when already at version 5', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 5 }]);
+    atVersion(5);
     await runMigrations(mockDb as any);
     const allSql = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(allSql).not.toContain('ADD COLUMN notes');
@@ -133,7 +139,7 @@ describe('runMigrations — v7', () => {
     mockDb.execAsync.mockClear();
     mockDb.getAllAsync.mockClear();
     mockDb.runAsync.mockClear();
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 0 }]);
+    atVersion(0);
   });
 
   it('creates plan_recipes and item_category_map for fresh installs', async () => {
@@ -152,7 +158,7 @@ describe('runMigrations — v7', () => {
   });
 
   it('v7 adds the columns to existing installs', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 6 }]);
+    atVersion(6);
     await runMigrations(mockDb as any);
     const all = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(all).toContain('ALTER TABLE weekly_plans ADD COLUMN source');
@@ -164,7 +170,7 @@ describe('runMigrations — v7', () => {
   it("defaults weekly_plans.source to 'imported' so existing plans stay imported", async () => {
     // A NOT NULL column without a DEFAULT would also abort every restore of an
     // older backup, since insertRows has no value to supply for it.
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 6 }]);
+    atVersion(6);
     await runMigrations(mockDb as any);
     const all = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(all).toMatch(
@@ -172,7 +178,7 @@ describe('runMigrations — v7', () => {
   });
 
   it('does not re-run v7 on an install already at 7', async () => {
-    mockDb.getAllAsync.mockResolvedValue([{ user_version: 7 }]);
+    atVersion(7);
     await runMigrations(mockDb as any);
     const all = mockDb.execAsync.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(all).not.toContain('PRAGMA user_version = 7');

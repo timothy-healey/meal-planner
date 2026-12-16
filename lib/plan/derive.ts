@@ -1,5 +1,5 @@
 import type { Ingredient, Amount } from '../../meal_plan.types';
-import { ItemKey } from '../catalog/itemKey';
+import { ItemKey, type ProductItemName } from '../catalog/itemKey';
 import { scaleAmount, aggregateAmounts } from './aggregate';
 import { categoryOrder, type Category } from './categories';
 
@@ -11,8 +11,8 @@ export interface PlanRecipeEntry {
 
 export interface DeriveLookups {
   categoryFor: (key: ItemKey, name: string) => Category;
-  /** `products.item_name` for a product-backed key, else null. */
-  displayNameFor: (key: ItemKey) => string | null;
+  /** `products.item_name` for a product id, else null. Feeds the generic name. */
+  productItemName: ProductItemName;
 }
 
 export interface PlannedLine {
@@ -25,6 +25,10 @@ export interface PlannedLine {
 
 interface NameCandidate {
   raw: string;
+  /** The ingredient's generic name, if it has one. */
+  generic: string | null;
+  /** Whether `generic` came from a linked product rather than the ingredient. */
+  fromProduct: boolean;
   sortOrder: number;
   index: number;
 }
@@ -52,14 +56,17 @@ export function buildLines(
     const factor = recipe.servings > 0 ? target / recipe.servings : 1;
 
     recipe.ingredients.forEach((ing, index) => {
-      const key = ItemKey.fromIngredient(ing);
+      const key = ItemKey.fromIngredient(ing, lookups.productItemName);
       let bucket = buckets.get(key);
       if (!bucket) {
         bucket = { amounts: [], names: [] };
         buckets.set(key, bucket);
       }
       bucket.amounts.push(scaleAmount(ing.amount, factor));
-      bucket.names.push({ raw: ing.item, sortOrder, index });
+      const generic = ItemKey.genericName(ing, lookups.productItemName);
+      const fromProduct =
+        !!ing.product_id && !!lookups.productItemName(ing.product_id)?.trim();
+      bucket.names.push({ raw: ing.item, generic, fromProduct, sortOrder, index });
     });
   }
 
@@ -70,7 +77,7 @@ export function buildLines(
     const fallbackName = shortestName(bucket.names);
     lines.push({
       itemKey: key,
-      name: lookups.displayNameFor(key) ?? fallbackName,
+      name: displayName(bucket.names) ?? fallbackName,
       qty,
       note,
       // Category keys off the item's own name, not the curated product name,
@@ -84,6 +91,27 @@ export function buildLines(
     a.name.localeCompare(b.name));
 
   return lines;
+}
+
+/**
+ * The bucket's generic name, first letter capitalised, rest as written. A
+ * product's name beats an ingredient's own `item_name` — the product is the
+ * curated one — and within each, the first by recipe position then ingredient
+ * index, so the name is stable across re-derivations. Null when no ingredient
+ * in the bucket has a generic name.
+ */
+function displayName(candidates: NameCandidate[]): string | null {
+  const first = candidates
+    .filter((c) => c.generic !== null)
+    .sort((a, b) =>
+      Number(b.fromProduct) - Number(a.fromProduct) ||
+      a.sortOrder - b.sortOrder ||
+      a.index - b.index)[0];
+  return first?.generic ? capitalise(first.generic) : null;
+}
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /**
