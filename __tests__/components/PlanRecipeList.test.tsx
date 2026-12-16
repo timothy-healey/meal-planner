@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import { PlanRecipeList, type PlanRecipeEntryView } from '../../components/PlanRecipeList';
 
 const ENTRIES: PlanRecipeEntryView[] = [
-  { recipeId: 'r1', title: 'Beef Ragu', recipeServings: 4, targetServes: 6 },
+  { recipeId: 'r1', title: 'Beef Ragu', recipeServings: 4, targetServes: 6, imageFile: null },
 ];
 
 function renderList(props: Partial<React.ComponentProps<typeof PlanRecipeList>> = {}) {
@@ -96,7 +96,7 @@ describe('PlanRecipeList', () => {
   it('flags a dangling row whose recipe was deleted, and still allows removing it', () => {
     const onRemove = jest.fn();
     const { getByText, getByLabelText, queryByLabelText } = renderList({
-      entries: [{ recipeId: 'gone', title: 'Deleted Recipe', recipeServings: null, targetServes: 4 }],
+      entries: [{ recipeId: 'gone', title: 'Deleted Recipe', recipeServings: null, targetServes: 4, imageFile: null }],
       onRemove,
     });
     expect(getByText(/no longer exists/i)).toBeTruthy();
@@ -143,7 +143,7 @@ describe('PlanRecipeList — opening the recipe', () => {
     const onOpen = jest.fn();
     const { queryByLabelText } = renderList({
       onOpen,
-      entries: [{ recipeId: 'gone', title: 'Deleted Recipe', recipeServings: null, targetServes: 4 }],
+      entries: [{ recipeId: 'gone', title: 'Deleted Recipe', recipeServings: null, targetServes: 4, imageFile: null }],
     });
     expect(queryByLabelText('Open Deleted Recipe')).toBeNull();
   });
@@ -154,7 +154,7 @@ describe('PlanRecipeList — long titles', () => {
 
   function renderLong(props: Record<string, unknown> = {}) {
     return renderList({
-      entries: [{ recipeId: 'r1', title: LONG, recipeServings: 4, targetServes: 6 }],
+      entries: [{ recipeId: 'r1', title: LONG, recipeServings: 4, targetServes: 6, imageFile: null }],
       ...props,
     });
   }

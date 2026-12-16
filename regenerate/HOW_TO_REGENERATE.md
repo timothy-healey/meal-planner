@@ -17,7 +17,9 @@ I want to plan next week's meals. Attached:
 - meal_plan.schema.json (the structure your final output MUST follow EXACTLY)
 - meal_plan.json from last week (for reference — don't repeat the same meals)
 - claude_context.json (optional) — a dump of last week's confirmed purchases
-  from my app, with `product_id` for items tagged in my catalog
+  from my app, with `product_id` for items tagged in my catalog, plus
+  `item_names` (the generic names my app already knows) and `recipes` (my
+  recipe library)
 
 Before generating anything, interview me. Ask ONE question at a time and wait for
 my answer. Start with these, in order:
@@ -64,6 +66,14 @@ Once the interview is done:
    one of the attached files (typically `claude_context.json`, matched on
    brand + product name). Never invent, guess, or generate product ids.
    When in doubt, omit the field.
+7. Ingredient names carry no prep. `item` is the ingredient as I'd recognise
+   it: `"Spring onion"`, not `"Spring onions, sliced"`. Prep (sliced, cubed)
+   and allocation asides ("reserve ~400g for wraps") go in `method_steps`,
+   gathered into a first step that starts `Prep:`.
+8. Give every ingredient an `item_name`: lowercase, singular, generic, no prep,
+   no brand. Reuse a name from `item_names` in `claude_context.json` whenever
+   one fits; only invent a new one when none does.
+9. Optional fields you don't know are omitted, never `null`.
 
 Do not add fields not in the schema. Do not skip required fields.
 ```
@@ -76,10 +86,11 @@ Do not add fields not in the schema. Do not skip required fields.
 2. **`meal_plan.json`** from the previous week — optional but recommended.
    Lets Claude vary the meals instead of accidentally repeating them.
 3. **`claude_context.json`** — optional. In the app, go to Settings → "Copy
-   Claude Context" and paste the result as a file/attachment in the chat.
+   context for Claude" and paste the result as a file/attachment in the chat.
    It lists last week's confirmed purchases with `product_id` for items
    tagged in your catalog, so Claude can reuse those ids on matching
-   ingredients in the new plan.
+   ingredients in the new plan. It also carries `item_names`, the generic names
+   to reuse for `item_name`, and `recipes`, the whole recipe library.
 
 ---
 
@@ -114,7 +125,23 @@ The app lets Tim reorder shopping categories to match his store's aisle layout. 
 
 ## Schema version
 
-The current schema is **v1.3**. Key changes from v1.2:
+The current schema is **v1.4**. Key changes from v1.3:
+- `ingredients[*]` may carry an optional `item_name: string`, the generic name
+  (lowercase, singular, no prep, no brand). Reuse a name from `item_names` in
+  the context export whenever one fits.
+- `recipes[*]` may carry optional `source_url`, `creator`, `completeness`
+  (`full`, `creator_site`, `method_filled`, `amounts_missing`,
+  `amounts_estimated`, `incomplete`), `image_url` and `notes`.
+- Ingredient names carry no prep. `item` is the ingredient as you'd recognise it
+  (`"Spring onion"`, not `"Spring onions, sliced"`); prep and allocation asides go
+  in a first method step starting `Prep:`.
+  Before: `{ "item": "Beef chuck, cubed" }` and no prep step.
+  After: `{ "item": "Beef chuck" }` and `"Prep: cube the beef chuck."` as step 1.
+- Optional fields are omitted when unknown, never `null`.
+- Old files stay valid. Recipes-only files use `recipe_library.schema.json`; see
+  `HOW_TO_CAPTURE_RECIPES.md`.
+
+Key changes from v1.2:
 - `ingredients[*]` may now carry an optional `product_id: string`. When set, it
   links the ingredient to a row in the app's `products` catalog and the macro
   rollup uses that product's nutrition. Omit when unknown — the app skips it.
@@ -126,7 +153,7 @@ Key changes from v1.1:
   parsed into the new structure on import. New plans must emit the structured shape.
 
 Examples:
-- `{ "item": "Beef chuck, cubed", "amount": { "kind": "measured", "value": 900, "unit": "g" } }`
+- `{ "item": "Beef chuck", "amount": { "kind": "measured", "value": 900, "unit": "g" } }`
 - `{ "item": "Olive oil",         "amount": { "kind": "measured", "value": 60, "unit": "mL" } }`
 - `{ "item": "Garlic",            "amount": { "kind": "custom", "value": 3, "unit": "cloves" } }`
 - `{ "item": "Salt",              "amount": { "kind": "note", "text": "to taste" } }`

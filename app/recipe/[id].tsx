@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import * as WebBrowser from 'expo-web-browser';
+import * as ImagePicker from 'expo-image-picker';
 import { GreenHeader } from '../../components/ui/GreenHeader';
 import { AppText } from '../../components/ui/AppText';
 import { CategoryHeader } from '../../components/ui/CategoryHeader';
@@ -11,12 +13,14 @@ import { IngredientSheet } from '../../components/IngredientSheet';
 import { AddIngredientRow } from '../../components/AddIngredientRow';
 import { RecipeNotesSheet } from '../../components/RecipeNotesSheet';
 import { ServesSheet } from '../../components/ServesSheet';
+import { RecipeThumb } from '../../components/RecipeThumb';
 import { useRecipes } from '../../hooks/useRecipes';
 import { useProducts } from '../../hooks/useProducts';
 import { useRecipeIngredients } from '../../hooks/useRecipeIngredients';
 import { rollupMacros } from '../../lib/rollupMacros';
 import { formatAmount } from '../../lib/amount';
 import { formatCookTime } from '../../lib/format';
+import { completenessLabel } from '../../lib/recipes/completeness';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius } from '../../constants/tokens';
 import * as Haptics from 'expo-haptics';
@@ -26,7 +30,7 @@ import type { Ingredient } from '../../meal_plan.types';
 
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { recipes, updateNotes, updateServings } = useRecipes();
+  const { recipes, updateNotes, updateServings, setImage, removeImage } = useRecipes();
   const recipe = recipes.find((r) => r.id === id) ?? null;
   const { upsert, getNutritionForIngredients } = useProducts();
   const { updateIngredient, addIngredient, deleteIngredient } = useRecipeIngredients();
@@ -56,6 +60,9 @@ export default function RecipeDetailScreen() {
   }
 
   const timeLabel = formatCookTime(recipe.prep_minutes, recipe.cook_minutes);
+  const caveat = completenessLabel(recipe.completeness ?? null);
+  const creator = recipe.creator?.trim();
+  const sourceText = `${creator ? `${creator.startsWith('@') ? creator : `@${creator}`} · ` : ''}Open original`;
   const rollup = rollupMacros(recipe.ingredients, links, recipe.servings);
   const prefix = rollup?.isPartial ? '~' : '';
 
@@ -110,6 +117,54 @@ export default function RecipeDetailScreen() {
     if (!recipe) return;
     await updateServings(recipe.id, nextServings);
     setServesSheetVisible(false);
+  }
+
+  async function pickImage(source: 'library' | 'camera') {
+    if (!recipe) return;
+    const permission = source === 'library'
+      ? await ImagePicker.requestMediaLibraryPermissionsAsync()
+      : await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        source === 'library'
+          ? 'Allow photo access in Settings to add a picture.'
+          : 'Allow camera access in Settings to add a picture.',
+      );
+      return;
+    }
+    const options: ImagePicker.ImagePickerOptions = {
+      mediaTypes: 'images', allowsEditing: true, aspect: [1, 1],
+    };
+    const result = source === 'library'
+      ? await ImagePicker.launchImageLibraryAsync(options)
+      : await ImagePicker.launchCameraAsync(options);
+    if (result.canceled || !result.assets[0]) return;
+    try {
+      await setImage(recipe.id, result.assets[0].uri);
+    } catch {
+      Alert.alert("Couldn't save that picture.");
+    }
+  }
+
+  async function dropImage(recipeId: string) {
+    try {
+      await removeImage(recipeId);
+    } catch {
+      Alert.alert("Couldn't remove that picture.");
+    }
+  }
+
+  function openPhotoMenu() {
+    if (!recipe) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert('Recipe photo', undefined, [
+      { text: 'Choose photo', onPress: () => { pickImage('library'); } },
+      { text: 'Take photo', onPress: () => { pickImage('camera'); } },
+      ...(recipe.image_file
+        ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => { dropImage(recipe.id); } }]
+        : []),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
   }
 
   const handleCopy = async () => {
@@ -168,9 +223,31 @@ export default function RecipeDetailScreen() {
               </AppText>
             </TouchableOpacity>
           </View>
+          <TouchableOpacity
+            onPress={openPhotoMenu}
+            style={styles.photoBtn}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={recipe.image_file ? 'Change photo' : 'Add photo'}
+          >
+            <RecipeThumb imageFile={recipe.image_file} size={160} />
+          </TouchableOpacity>
           <AppText weight="extrabold" color="onGreen" size="2xl" numberOfLines={2}>
             {recipe.title}
           </AppText>
+          {recipe.source_url ? (
+            <TouchableOpacity
+              onPress={() => WebBrowser.openBrowserAsync(recipe.source_url as string)}
+              style={styles.sourceLink}
+              accessibilityRole="link"
+              accessibilityLabel={sourceText}
+            >
+              <AppText weight="semibold" color="onGreenSubtle" size="sm">{sourceText}</AppText>
+            </TouchableOpacity>
+          ) : null}
+          {caveat ? (
+            <AppText weight="regular" color="onGreenSubtle" size="xs">{caveat}</AppText>
+          ) : null}
           <View style={styles.pillRow}>
             {rollup ? (
               <>
@@ -341,6 +418,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  photoBtn: { alignSelf: 'flex-start' },
+  sourceLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   notesBody: {
     padding: spacing[4],
   },

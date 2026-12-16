@@ -3,6 +3,7 @@ import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { AppText } from './ui/AppText';
+import { RecipeThumb } from './RecipeThumb';
 import { colors, radius, spacing } from '../constants/tokens';
 
 export interface PlanRecipeEntryView {
@@ -11,6 +12,7 @@ export interface PlanRecipeEntryView {
   /** null when the recipe has been deleted out from under the plan. */
   recipeServings: number | null;
   targetServes: number;
+  imageFile: string | null;
 }
 
 interface Props {
@@ -62,6 +64,7 @@ export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }
         return (
           <View key={entry.recipeId} style={styles.card}>
             <View style={styles.titleRow}>
+              <RecipeThumb imageFile={entry.imageFile} size={40} />
               {/* Only the title navigates — the stepper and remove button sit
                   inside this card and must not be wrapped in a tap target
                   that would carry you off mid-edit. */}
@@ -178,10 +181,10 @@ const styles = StyleSheet.create({
     gap: spacing[2],
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { flex: 1, marginRight: spacing[3] },
+  title: { flex: 1, marginHorizontal: spacing[3] },
   titleLink: {
     flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[1],
-    marginRight: spacing[3], minHeight: 44,
+    marginHorizontal: spacing[3], minHeight: 44,
   },
   // flexShrink lets the label give way so the chevron holds its place at the
   // end of the text rather than being pushed to the card edge.

@@ -1,9 +1,12 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
 const mockUpdateNotes = jest.fn().mockResolvedValue(undefined);
 const mockUpdateServings = jest.fn().mockResolvedValue(undefined);
 const mockGetNutritionForIngredients = jest.fn().mockResolvedValue({});
+const mockSetImage = jest.fn().mockResolvedValue(undefined);
+const mockRemoveImage = jest.fn().mockResolvedValue(undefined);
 const mockUpsert = jest.fn().mockResolvedValue('new-product-id');
 
 const mockRecipeBase = {
@@ -22,6 +25,7 @@ const mockRecipeBase = {
   method_steps: ['Brown the chicken.', 'Add broccoli.'],
   is_favourite: false,
   notes: null as string | null,
+  image_file: null as string | null,
 };
 
 const mockRecipesState = { current: [{ ...mockRecipeBase }] };
@@ -33,6 +37,8 @@ jest.mock('../../hooks/useRecipes', () => ({
     getById: jest.fn(),
     updateNotes: mockUpdateNotes,
     updateServings: mockUpdateServings,
+    setImage: mockSetImage,
+    removeImage: mockRemoveImage,
   }),
 }));
 
@@ -73,6 +79,25 @@ jest.mock('../../hooks/useIngredientSuggestions', () => ({
   }),
 }));
 
+jest.mock('../../lib/recipes/images', () => ({ recipeImageUri: () => null }));
+
+const mockPicker = {
+  requestMediaLibraryPermissionsAsync: jest.fn(),
+  requestCameraPermissionsAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+};
+jest.mock('expo-image-picker', () => ({
+  __esModule: true,
+  requestMediaLibraryPermissionsAsync: (...a: unknown[]) => mockPicker.requestMediaLibraryPermissionsAsync(...a),
+  requestCameraPermissionsAsync: (...a: unknown[]) => mockPicker.requestCameraPermissionsAsync(...a),
+  launchImageLibraryAsync: (...a: unknown[]) => mockPicker.launchImageLibraryAsync(...a),
+  launchCameraAsync: (...a: unknown[]) => mockPicker.launchCameraAsync(...a),
+}));
+
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn().mockResolvedValue({ type: 'opened' }) }));
+
+import * as WebBrowser from 'expo-web-browser';
 import RecipeDetailScreen from '../../app/recipe/[id]';
 
 function setNotes(notes: string | null) {
@@ -344,5 +369,141 @@ describe('RecipeDetailScreen — serves', () => {
     fireEvent.press(getByLabelText('Edit serves, currently 3'));
     fireEvent.press(getByText('Done'));
     await waitFor(() => expect(queryByLabelText('Increase serves')).toBeNull());
+  });
+});
+
+describe('RecipeDetailScreen — provenance', () => {
+  const URL = 'https://example.com/r';
+  function setProv(extra: Record<string, unknown>) {
+    mockRecipesState.current = [{ ...mockRecipeBase, ...extra }];
+  }
+  beforeEach(() => (WebBrowser.openBrowserAsync as jest.Mock).mockClear());
+
+  it('shows creator and link, and opens the original', () => {
+    setProv({ creator: '@hermanathome', source_url: URL });
+    const { getByText, getByRole } = render(<RecipeDetailScreen />);
+    expect(getByText('@hermanathome · Open original')).toBeTruthy();
+    fireEvent.press(getByRole('link'));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(URL);
+  });
+
+  it('adds the @ only when missing', () => {
+    setProv({ creator: 'hermanathome', source_url: URL });
+    const { getByText } = render(<RecipeDetailScreen />);
+    expect(getByText('@hermanathome · Open original')).toBeTruthy();
+  });
+
+  it('shows the link alone without a creator', () => {
+    setProv({ creator: null, source_url: URL });
+    const { getByText } = render(<RecipeDetailScreen />);
+    expect(getByText('Open original')).toBeTruthy();
+  });
+
+  it('shows nothing without a source_url', () => {
+    setProv({ creator: '@x', source_url: null });
+    const { queryByText, queryByRole } = render(<RecipeDetailScreen />);
+    expect(queryByText(/Open original/)).toBeNull();
+    expect(queryByRole('link')).toBeNull();
+  });
+
+  it('shows the completeness label, and none for full', () => {
+    setProv({ completeness: 'amounts_missing' });
+    const first = render(<RecipeDetailScreen />);
+    expect(first.getByText('Amounts missing')).toBeTruthy();
+    first.unmount();
+    setProv({ completeness: 'full' });
+    const { queryByText } = render(<RecipeDetailScreen />);
+    expect(queryByText('Amounts missing')).toBeNull();
+  });
+});
+
+
+describe('RecipeDetailScreen — photo', () => {
+  type Button = { text: string; onPress?: () => void };
+  let alertSpy: jest.SpyInstance;
+
+  const buttons = (): Button[] => alertSpy.mock.calls[0][2] as Button[];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockRecipesState.current = [{ ...mockRecipeBase }];
+  });
+  afterEach(() => alertSpy.mockRestore());
+
+  it('opens the photo menu without Remove when there is no picture', () => {
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add photo'));
+    expect(buttons().map((b) => b.text)).toEqual(['Choose photo', 'Take photo', 'Cancel']);
+  });
+
+  it('offers Remove photo when there is a picture, and removes it', () => {
+    mockRecipesState.current = [{ ...mockRecipeBase, image_file: 'r1.jpg' }];
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Change photo'));
+    expect(buttons().map((b) => b.text)).toEqual(['Choose photo', 'Take photo', 'Remove photo', 'Cancel']);
+    buttons()[2].onPress!();
+    expect(mockRemoveImage).toHaveBeenCalledWith('r1');
+  });
+
+  it('saves the picked photo', async () => {
+    mockPicker.requestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: true });
+    mockPicker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///p.jpg' }] });
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add photo'));
+    buttons()[0].onPress!();
+    await waitFor(() => expect(mockSetImage).toHaveBeenCalledWith('r1', 'file:///p.jpg'));
+    expect(mockPicker.launchImageLibraryAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ allowsEditing: true, aspect: [1, 1] }));
+  });
+
+  it("tells you when the picture couldn't be saved", async () => {
+    mockPicker.requestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: true });
+    mockPicker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///p.jpg' }] });
+    mockSetImage.mockRejectedValueOnce(new Error('disk full'));
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add photo'));
+    buttons()[0].onPress!();
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Couldn't save that picture."));
+  });
+
+  it("tells you when the picture couldn't be removed", async () => {
+    mockRecipesState.current = [{ ...mockRecipeBase, image_file: 'r1.jpg' }];
+    mockRemoveImage.mockRejectedValueOnce(new Error('locked'));
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Change photo'));
+    buttons()[2].onPress!();
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Couldn't remove that picture."));
+  });
+
+  it('changes nothing when the picker is cancelled', async () => {
+    mockPicker.requestCameraPermissionsAsync.mockResolvedValue({ granted: true });
+    mockPicker.launchCameraAsync.mockResolvedValue({ canceled: true, assets: null });
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add photo'));
+    buttons()[1].onPress!();
+    await waitFor(() => expect(mockPicker.launchCameraAsync).toHaveBeenCalled());
+    expect(mockSetImage).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains once when photo access is denied', async () => {
+    mockPicker.requestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: false });
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add photo'));
+    buttons()[0].onPress!();
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(2));
+    expect(alertSpy.mock.calls[1][0]).toBe('Allow photo access in Settings to add a picture.');
+    expect(mockPicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(mockSetImage).not.toHaveBeenCalled();
+  });
+
+  it('explains when camera access is denied', async () => {
+    mockPicker.requestCameraPermissionsAsync.mockResolvedValue({ granted: false });
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add photo'));
+    buttons()[1].onPress!();
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(2));
+    expect(alertSpy.mock.calls[1][0]).toBe('Allow camera access in Settings to add a picture.');
   });
 });

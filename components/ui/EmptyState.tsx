@@ -7,9 +7,13 @@ interface EmptyStateProps {
   onImport: () => void;
   /** Omitted where building in-app isn't offered. */
   onBuild?: () => void;
+  /** Offered on the Recipes tab, where a recipes-only file can be imported. */
+  onImportRecipes?: () => void;
+  /** True while a recipe import is running, so a second tap can't start another. */
+  importingRecipes?: boolean;
 }
 
-export function EmptyState({ onImport, onBuild }: EmptyStateProps) {
+export function EmptyState({ onImport, onBuild, onImportRecipes, importingRecipes }: EmptyStateProps) {
   return (
     <View style={styles.container}>
       <AppText color="textSecondary">
@@ -19,6 +23,9 @@ export function EmptyState({ onImport, onBuild }: EmptyStateProps) {
       <Pill label="Import meal plan" icon="folder-open-outline" onPress={onImport} />
       {onBuild && (
         <Pill label="Build a plan" icon="restaurant-outline" onPress={onBuild} />
+      )}
+      {onImportRecipes && (
+        <Pill label="Import recipes" icon="book-outline" onPress={onImportRecipes} disabled={importingRecipes} />
       )}
     </View>
   );

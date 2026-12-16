@@ -43,8 +43,7 @@ export default function SettingsScreen() {
   }
 
   async function handleCopyContext() {
-    if (!plan) return;
-    const json = await buildClaudeContext(db, plan.row.id);
+    const json = await buildClaudeContext(db, plan?.row.id ?? null);
     await Clipboard.setStringAsync(json);
     setContextCopied(true);
     setTimeout(() => setContextCopied(false), 2000);
@@ -74,6 +73,9 @@ export default function SettingsScreen() {
             icon="restaurant-outline"
             onPress={buildPlan}
           />
+          {importStatus.type === 'loading' && !!importStatus.message && (
+            <AppText color="textSecondary">{importStatus.message}</AppText>
+          )}
           {importStatus.type === 'success' && (
             <AppText color="green">{importStatus.message}</AppText>
           )}
@@ -91,17 +93,13 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <AppText weight="bold" size="lg">Claude Context</AppText>
           <AppText color="textSecondary">
-            Copy this week's purchases with nutrition data as JSON to paste into Claude.
+            Copies your recipe library, generic names and recent purchases for Claude.
           </AppText>
           <Pill
             label={contextCopied ? 'Copied!' : 'Copy context for Claude'}
             icon={contextCopied ? 'checkmark' : 'sparkles-outline'}
             onPress={handleCopyContext}
-            style={!plan ? styles.dimmed : undefined}
           />
-          {!plan && (
-            <AppText size="sm" color="textTertiary">No active plan — import a plan first.</AppText>
-          )}
         </View>
 
         <Divider />
@@ -177,9 +175,6 @@ const styles = StyleSheet.create({
   },
   errorBlock: {
     gap: spacing[1],
-  },
-  dimmed: {
-    opacity: 0.45,
   },
   restorePreviewCard: {
     gap: spacing[3],

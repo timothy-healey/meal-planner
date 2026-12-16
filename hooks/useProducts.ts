@@ -35,8 +35,8 @@ export function useProducts() {
          input.cal_per_basis, input.protein_per_basis,
          input.carbs_per_basis, input.fat_per_basis, now, existing.id],
       );
-      // item_name is the display name for product-keyed lines, so a rename
-      // here restates them. The insert branch below cannot: a brand-new
+      // item_name is the generic name of every ingredient tagged with this
+      // product, so a rename here re-keys and renames their lines. The insert branch below cannot: a brand-new
       // product is referenced by no ingredient yet.
       await reDeriveActivePlan(db);
       return existing.id;
@@ -129,8 +129,8 @@ export function useProducts() {
       );
       await db.runAsync('DELETE FROM products WHERE id = ?', [productId]);
       await db.runAsync('COMMIT');
-      // product_id was stripped from ingredients, so those keys degrade from
-      // product:<id> back to name:<...>.
+      // product_id was stripped from ingredients, so their generic name falls
+      // back to the ingredient's own item_name or raw text.
       await reDeriveActivePlan(db);
     } catch (e) {
       await db.runAsync('ROLLBACK');
@@ -206,8 +206,8 @@ export function useProducts() {
 
       await db.runAsync('DELETE FROM products WHERE id = ?', [sourceId]);
       await db.runAsync('COMMIT');
-      // Ingredients moved from product:source to product:target, so every line
-      // keyed on the source is now stale.
+      // Ingredients moved from source to target; where the two item_names
+      // differ, every line keyed on the source's generic name is now stale.
       await reDeriveActivePlan(db);
     } catch (e) {
       await db.runAsync('ROLLBACK');

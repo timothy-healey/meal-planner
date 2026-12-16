@@ -29,6 +29,19 @@ function calls(kind: 'INSERT' | 'UPDATE' | 'DELETE') {
   return mockDb.runAsync.mock.calls.filter((c) => String(c[0]).includes(kind));
 }
 
+/** The value an INSERT call writes to `column`, literal or bound. */
+function insertedValue(call: unknown[], column: string): unknown {
+  const sql = String(call[0]);
+  const cols = sql.slice(sql.indexOf('(') + 1, sql.indexOf(')')).split(',').map((c) => c.trim());
+  const valuesSql = sql.slice(sql.indexOf('VALUES'));
+  const vals = valuesSql.slice(valuesSql.indexOf('(') + 1, valuesSql.lastIndexOf(')'))
+    .split(',').map((v) => v.trim());
+  const params = call[1] as unknown[];
+  const i = cols.indexOf(column);
+  if (vals[i] !== '?') return Number(vals[i]);
+  return params[vals.slice(0, i).filter((v) => v === '?').length];
+}
+
 describe('applyDerivation', () => {
   beforeEach(() => {
     mockDb.getAllAsync.mockReset().mockResolvedValue([]);
@@ -77,13 +90,31 @@ describe('applyDerivation', () => {
   });
 
   it('does not duplicate a line when a product merges behind a checked row', async () => {
-    // The checked row is keyed product:A. Catalog merged A into B, so the
-    // projection now emits product:B for the same item. Leaving the old row
-    // would shadow the new key with a permanent duplicate.
-    mockDb.getAllAsync.mockResolvedValue([stored({ item_key: 'product:A', is_checked: 1 })]);
-    await applyDerivation(mockDb as any, 'p1', [line({ itemKey: ItemKey.parse('product:B') })]);
+    // The checked row is keyed on product A's generic name. Catalog merged A
+    // into B, whose item_name differs, so the projection now emits B's key for
+    // the same item. Leaving the old row would shadow the new key with a
+    // permanent duplicate.
+    mockDb.getAllAsync.mockResolvedValue([stored({ item_key: 'name:mince', is_checked: 1 })]);
+    await applyDerivation(mockDb as any, 'p1', [line({ itemKey: ItemKey.parse('name:beef mince') })]);
     expect(calls('INSERT')).toHaveLength(1);
     expect(calls('DELETE')).toHaveLength(1);
+  });
+
+  it('a checked line whose key changed is removed and the new key arrives unchecked', async () => {
+    // Accepted on re-import (spec §3): giving an ingredient a generic name
+    // moves its line to a new key, and the tick does not follow it.
+    mockDb.getAllAsync.mockResolvedValue([
+      stored({ item_key: 'name:boneless chicken thigh', name: 'Boneless chicken thigh', is_checked: 1 }),
+    ]);
+    await applyDerivation(mockDb as any, 'p1', [
+      line({ itemKey: ItemKey.parse('name:chicken thigh'), name: 'Chicken thigh' }),
+    ]);
+    expect(mockDb.runAsync).toHaveBeenCalledWith(
+      'DELETE FROM shopping_items WHERE id = ?', ['i1']);
+    expect(calls('DELETE')).toHaveLength(1);
+    expect(calls('INSERT')).toHaveLength(1);
+    expect(calls('UPDATE')).toHaveLength(0);
+    expect(insertedValue(calls('INSERT')[0], 'is_checked')).toBe(0);
   });
 
   it('writes qty and planned_qty together on an insert', async () => {

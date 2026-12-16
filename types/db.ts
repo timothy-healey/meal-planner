@@ -6,6 +6,10 @@
  */
 export type PlanSource = 'imported' | 'self_built';
 export type RecipeSource = 'imported' | 'user';
+export type RecipeCompleteness =
+  | 'full' | 'creator_site' | 'method_filled'
+  | 'amounts_missing' | 'amounts_estimated' | 'incomplete';
+export type RecipeImageSource = 'imported' | 'user';
 
 export interface RecipeRow {
   id: string;
@@ -23,6 +27,12 @@ export interface RecipeRow {
   source: RecipeSource;
   notes: string | null;
   created_at: string;
+  source_url: string | null;
+  creator: string | null;
+  completeness: RecipeCompleteness | null;
+  image_file: string | null;
+  image_source: RecipeImageSource | null;
+  image_url: string | null;
 }
 
 export interface WeeklyPlanRow {

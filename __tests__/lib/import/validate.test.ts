@@ -36,3 +36,11 @@ describe('validatePlan', () => {
     expect(() => validatePlan('string')).toThrow(ValidationError);
   });
 });
+
+describe('validatePlan recipe library files', () => {
+  it('rejects a recipe_library file with a pointer to the Recipes tab', () => {
+    expect(() => validatePlan({ kind: 'recipe_library', recipes: [] })).toThrow(
+      new ValidationError('This is a recipes file. Use Import recipes on the Recipes tab.')
+    );
+  });
+});

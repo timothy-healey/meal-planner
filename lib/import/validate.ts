@@ -20,6 +20,9 @@ export function validatePlan(data: unknown): true {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new ValidationError('Plan must be a JSON object');
   }
+  if ((data as { kind?: unknown }).kind === 'recipe_library') {
+    throw new ValidationError('This is a recipes file. Use Import recipes on the Recipes tab.');
+  }
   for (const key of REQUIRED_KEYS) {
     if (!(key in (data as object))) {
       throw new ValidationError(`Missing \`${key}\``);

@@ -1,16 +1,48 @@
 import { useCallback, useState } from 'react';
-import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
 import { useDb, usePlanVersion } from '../providers/DatabaseProvider';
 import { validatePlan, ValidationError } from '../lib/import/validate';
 import { transformPlan } from '../lib/import/transform';
+import { readPickedJson } from '../lib/import/readPickedJson';
+import { upsertRecipes } from '../lib/import/upsertRecipes';
+import { fetchRecipeImages, type ImageRequest } from '../lib/recipes/images';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import type { MealPlan } from '../meal_plan.types';
 
 export type ImportStatus =
   | { type: 'idle' }
-  | { type: 'loading' }
+  | { type: 'loading'; message?: string }
   | { type: 'success'; message: string }
   | { type: 'error'; message: string };
+
+/**
+ * After an import commits: downloads the pictures its recipes name, showing `message` meanwhile,
+ * and returns `message` with a note of any that failed, plus how many were saved.
+ * Never throws: the import already succeeded.
+ */
+export async function fetchImportedPictures(
+  db: SQLiteDatabase,
+  recipes: readonly { id: string; image_url?: unknown }[],
+  message: string,
+  setStatus: (status: ImportStatus) => void,
+): Promise<{ message: string; saved: number }> {
+  const requests: ImageRequest[] = recipes.flatMap((r) =>
+    typeof r.image_url === 'string' && r.image_url.trim()
+      ? [{ recipeId: r.id, imageUrl: r.image_url.trim() }]
+      : [],
+  );
+  if (requests.length === 0) return { message, saved: 0 };
+
+  const sentence = message.endsWith('.') ? message : `${message}.`;
+  setStatus({ type: 'loading', message: `${sentence} Fetching pictures…` });
+  try {
+    const { saved, failed } = await fetchRecipeImages(db, requests);
+    if (failed === 0) return { message, saved };
+    return { message: `${sentence} ${failed} picture${failed === 1 ? '' : 's'} couldn't be downloaded.`, saved };
+  } catch (e) {
+    console.warn('Fetching recipe pictures after import failed', e);
+    return { message, saved: 0 };
+  }
+}
 
 export function useImport(onSuccess?: () => void) {
   const db = useDb();
@@ -20,24 +52,15 @@ export function useImport(onSuccess?: () => void) {
   const importPlan = useCallback(async () => {
     setStatus({ type: 'loading' });
 
-    // 1. Pick file
-    const result = await DocumentPicker.getDocumentAsync({ type: 'application/json' });
-    if (result.canceled) { setStatus({ type: 'idle' }); return; }
-
-    // 2. Read + parse
-    // Copy to local cache first — content:// URIs from the picker can't be read directly on Android
+    // 1. Pick, read + parse
     let data: unknown;
     try {
-      const src = new File(result.assets[0].uri);
-      const dest = new File(Paths.cache, 'meal_plan_import.json');
-      await src.copy(dest, { overwrite: true });
-      const raw = await dest.text();
-      dest.delete();
-      data = JSON.parse(raw);
-    } catch {
-      setStatus({ type: 'error', message: 'Could not read file — is it valid JSON?' });
+      data = await readPickedJson();
+    } catch (e) {
+      setStatus({ type: 'error', message: (e as Error).message });
       return;
     }
+    if (data === 'cancelled') { setStatus({ type: 'idle' }); return; }
 
     // 3. Validate
     try {
@@ -61,24 +84,8 @@ export function useImport(onSuccess?: () => void) {
       // Deactivate all plans
       await db.runAsync('UPDATE weekly_plans SET is_active = 0');
 
-      // Upsert recipes (preserve is_favourite on conflict)
-      for (const r of recipes) {
-        await db.runAsync(
-          `INSERT INTO recipes (id,title,meal_type,servings,calories_per_serve,protein_per_serve_g,
-            cook_method,prep_minutes,cook_minutes,ingredients_json,method_steps_json,source,created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-           ON CONFLICT(id) DO UPDATE SET
-             title=excluded.title, meal_type=excluded.meal_type, servings=excluded.servings,
-             calories_per_serve=excluded.calories_per_serve,
-             protein_per_serve_g=excluded.protein_per_serve_g,
-             cook_method=excluded.cook_method, prep_minutes=excluded.prep_minutes,
-             cook_minutes=excluded.cook_minutes, ingredients_json=excluded.ingredients_json,
-             method_steps_json=excluded.method_steps_json`,
-          [r.id, r.title, r.meal_type, r.servings, r.calories_per_serve, r.protein_per_serve_g,
-           r.cook_method, r.prep_minutes, r.cook_minutes, r.ingredients_json, r.method_steps_json,
-           r.source, r.created_at]
-        );
-      }
+      // Upsert recipes (never overwrites favourite, notes, created_at or images)
+      await upsertRecipes(db, recipes);
 
       // Insert weekly plan
       await db.runAsync(
@@ -113,9 +120,12 @@ export function useImport(onSuccess?: () => void) {
 
     const itemCount = shoppingItems.length;
     const recipeCount = recipes.length;
-    setStatus({ type: 'success', message: `Plan loaded — ${itemCount} items, ${recipeCount} recipes` });
+    const { message, saved } = await fetchImportedPictures(
+      db, plan.recipes, `Plan loaded — ${itemCount} items, ${recipeCount} recipes`, setStatus);
+    if (saved > 0) bumpPlanVersion(); // so screens show the new pictures
+    setStatus({ type: 'success', message });
     onSuccess?.();
-  }, [db, onSuccess]);
+  }, [db, bumpPlanVersion, onSuccess]);
 
   return { importPlan, status };
 }

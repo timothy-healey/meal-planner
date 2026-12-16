@@ -81,6 +81,37 @@ describe('useRecipeIngredients.updateIngredient', () => {
   });
 });
 
+describe('useRecipeIngredients.updateIngredient item_name', () => {
+  it('writes a changed item_name, drops a cleared one, and re-derives the plan', async () => {
+    const seed = () => mockDb.getFirstAsync.mockResolvedValueOnce({
+      ingredients_json: JSON.stringify([
+        { item: 'Spring onions', item_name: 'scallion', amount: { kind: 'measured', value: 1, unit: 'g' } },
+      ]),
+    });
+    const written = () => JSON.parse(
+      mockDb.runAsync.mock.calls.filter(c => (c[0] as string).startsWith('UPDATE recipes')).pop()![1][0],
+    );
+    const { result } = renderHook(() => useRecipeIngredients());
+    seed();
+    await act(async () => {
+      await result.current.updateIngredient('r1', 0, {
+        item: 'Spring onions', item_name: 'spring onion', amount: { kind: 'measured', value: 1, unit: 'g' },
+      });
+    });
+    expect(written()[0].item_name).toBe('spring onion');
+    expect(mockBumpPlanVersion).toHaveBeenCalledTimes(1);
+    expect(mockDb.getFirstAsync.mock.calls.length).toBeGreaterThan(1); // reDeriveActivePlan reads the plan
+
+    seed();
+    await act(async () => {
+      await result.current.updateIngredient('r1', 0, {
+        item: 'Spring onions', amount: { kind: 'measured', value: 1, unit: 'g' },
+      });
+    });
+    expect(written()[0]).not.toHaveProperty('item_name');
+  });
+});
+
 describe('useRecipeIngredients.addIngredient', () => {
   it('appends and returns the new index', async () => {
     mockDb.getFirstAsync.mockResolvedValueOnce({

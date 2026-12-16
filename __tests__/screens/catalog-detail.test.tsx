@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 const mockProduct = {
   id: 'p1', brand: 'Coles', product_name: 'Chicken Breast Fillets', item_name: 'chicken breast',
@@ -17,13 +17,15 @@ const mockState: { product: any; recipes: any[]; allProducts: any[] } = {
 const mockGetById = jest.fn().mockImplementation(async () => mockState.product);
 const mockGetAll = jest.fn().mockImplementation(async () => mockState.allProducts);
 const mockDeleteProduct = jest.fn().mockResolvedValue(undefined);
+const mockUpsert = jest.fn().mockResolvedValue('p1');
+const mockSheet: { props: any } = { props: null };
 const mockMergeProduct = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('../../hooks/useProducts', () => ({
   useProducts: () => ({
     getById: mockGetById,
     getAll: mockGetAll,
-    upsert: jest.fn(),
+    upsert: mockUpsert,
     getByKey: jest.fn(),
     getNutritionForIngredients: jest.fn(),
     deleteProduct: mockDeleteProduct,
@@ -38,10 +40,9 @@ jest.mock('../../hooks/useRecipes', () => ({
   }),
 }));
 
+const mockDb = { getAllAsync: jest.fn().mockResolvedValue([]) };
 jest.mock('../../providers/DatabaseProvider', () => ({
-  useDb: () => ({
-    getAllAsync: jest.fn().mockResolvedValue([]),
-  }),
+  useDb: () => mockDb,
   usePlanVersion: () => ({ planVersion: 0, bumpPlanVersion: jest.fn() }),
 }));
 
@@ -50,7 +51,7 @@ jest.mock('../../components/PriceHistoryChart', () => ({
 }));
 
 jest.mock('../../components/IngredientSheet', () => ({
-  IngredientSheet: () => null,
+  IngredientSheet: (props: any) => { mockSheet.props = props; return null; },
 }));
 
 jest.mock('../../components/MergeProductSheet', () => ({
@@ -118,5 +119,14 @@ describe('CatalogDetailScreen', () => {
     fireEvent.press(deleteAction);
     await waitFor(() => expect(mockDeleteProduct).toHaveBeenCalledWith('p1'));
     alertSpy.mockRestore();
+  });
+
+  it('rename flow hides Generic name and saves the new name via upsert', async () => {
+    const { findByText } = render(<CatalogDetailScreen />);
+    await findByText(/Chicken Breast Fillets/);
+    expect(mockSheet.props.showGenericName).toBe(false);
+    const nutrition = { brand: 'Coles', product_name: 'Chicken Breast Fillets', item_name: 'chicken thigh', basis: 'per_100g' };
+    await act(async () => { await mockSheet.props.onSave({ ingredient: { item: 'x', amount: { kind: 'note', text: '' } }, nutrition }); });
+    expect(mockUpsert).toHaveBeenCalledWith(nutrition);
   });
 });
