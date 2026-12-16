@@ -74,6 +74,9 @@ export default function SettingsScreen() {
             icon="restaurant-outline"
             onPress={buildPlan}
           />
+          {importStatus.type === 'loading' && !!importStatus.message && (
+            <AppText color="textSecondary">{importStatus.message}</AppText>
+          )}
           {importStatus.type === 'success' && (
             <AppText color="green">{importStatus.message}</AppText>
           )}

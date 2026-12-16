@@ -6,12 +6,9 @@ import { toRecipeRow, type RecipeInput } from '../lib/import/recipe';
 import { upsertRecipes } from '../lib/import/upsertRecipes';
 import { readPickedJson } from '../lib/import/readPickedJson';
 import { reDeriveActivePlan } from '../lib/plan/reDeriveActivePlan';
-import type { ImportStatus } from './useImport';
+import { fetchImportedPictures, type ImportStatus } from './useImport';
 
 const plural = (n: number) => `${n} recipe${n === 1 ? '' : 's'}`;
-
-// Task 8 replaces this with the real image fetch.
-function fetchRecipeImagesLater(_requests: { recipeId: string; imageUrl: string }[]): void {}
 
 /** Imports a recipes-only file. Never touches the active plan or shopping list, bar re-deriving. */
 export function useImportRecipes(onSuccess?: () => void) {
@@ -74,17 +71,9 @@ export function useImportRecipes(onSuccess?: () => void) {
     }
     bumpPlanVersion();
 
-    const imageRequests = incoming.flatMap((r) =>
-      typeof r.image_url === 'string' && r.image_url.trim()
-        ? [{ recipeId: r.id, imageUrl: r.image_url.trim() }]
-        : [],
-    );
-    fetchRecipeImagesLater(imageRequests);
-
-    setStatus({
-      type: 'success',
-      message: `Added ${plural(result.added.length)}, updated ${result.updated.length}.`,
-    });
+    const message = await fetchImportedPictures(
+      db, incoming, `Added ${plural(result.added.length)}, updated ${result.updated.length}.`, setStatus);
+    setStatus({ type: 'success', message });
     onSuccess?.();
   }, [db, bumpPlanVersion, onSuccess]);
 

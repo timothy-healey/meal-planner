@@ -4,13 +4,44 @@ import { validatePlan, ValidationError } from '../lib/import/validate';
 import { transformPlan } from '../lib/import/transform';
 import { readPickedJson } from '../lib/import/readPickedJson';
 import { upsertRecipes } from '../lib/import/upsertRecipes';
+import { fetchRecipeImages, type ImageRequest } from '../lib/recipes/images';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import type { MealPlan } from '../meal_plan.types';
 
 export type ImportStatus =
   | { type: 'idle' }
-  | { type: 'loading' }
+  | { type: 'loading'; message?: string }
   | { type: 'success'; message: string }
   | { type: 'error'; message: string };
+
+/**
+ * After an import commits: downloads the pictures its recipes name, showing `message` meanwhile,
+ * and returns `message` with a note of any that failed. Never throws: the import already succeeded.
+ */
+export async function fetchImportedPictures(
+  db: SQLiteDatabase,
+  recipes: readonly { id: string; image_url?: unknown }[],
+  message: string,
+  setStatus: (status: ImportStatus) => void,
+): Promise<string> {
+  const requests: ImageRequest[] = recipes.flatMap((r) =>
+    typeof r.image_url === 'string' && r.image_url.trim()
+      ? [{ recipeId: r.id, imageUrl: r.image_url.trim() }]
+      : [],
+  );
+  if (requests.length === 0) return message;
+
+  const sentence = message.endsWith('.') ? message : `${message}.`;
+  setStatus({ type: 'loading', message: `${sentence} Fetching pictures…` });
+  try {
+    const { failed } = await fetchRecipeImages(db, requests);
+    if (failed === 0) return message;
+    return `${sentence} ${failed} picture${failed === 1 ? '' : 's'} couldn't be downloaded.`;
+  } catch (e) {
+    console.warn('Fetching recipe pictures after import failed', e);
+    return message;
+  }
+}
 
 export function useImport(onSuccess?: () => void) {
   const db = useDb();
@@ -88,7 +119,9 @@ export function useImport(onSuccess?: () => void) {
 
     const itemCount = shoppingItems.length;
     const recipeCount = recipes.length;
-    setStatus({ type: 'success', message: `Plan loaded — ${itemCount} items, ${recipeCount} recipes` });
+    const message = await fetchImportedPictures(
+      db, plan.recipes, `Plan loaded — ${itemCount} items, ${recipeCount} recipes`, setStatus);
+    setStatus({ type: 'success', message });
     onSuccess?.();
   }, [db, onSuccess]);
 

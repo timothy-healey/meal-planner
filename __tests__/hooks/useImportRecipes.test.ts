@@ -1,14 +1,16 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { useImportRecipes } from '../../hooks/useImportRecipes';
 import { readPickedJson } from '../../lib/import/readPickedJson';
 import { upsertRecipes } from '../../lib/import/upsertRecipes';
 import { reDeriveActivePlan } from '../../lib/plan/reDeriveActivePlan';
+import { fetchRecipeImages } from '../../lib/recipes/images';
 
 jest.mock('../../lib/import/readPickedJson', () => ({ readPickedJson: jest.fn() }));
 jest.mock('../../lib/import/upsertRecipes', () => ({ upsertRecipes: jest.fn() }));
 jest.mock('../../lib/plan/reDeriveActivePlan', () => ({
   reDeriveActivePlan: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('../../lib/recipes/images', () => ({ fetchRecipeImages: jest.fn() }));
 
 const mockBump = jest.fn();
 const mockDb = { runAsync: jest.fn(), getFirstAsync: jest.fn() };
@@ -37,6 +39,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockDb.getFirstAsync.mockResolvedValue(null);
   (upsertRecipes as jest.Mock).mockResolvedValue({ added: ['a'], updated: ['b', 'c'] });
+  (fetchRecipeImages as jest.Mock).mockResolvedValue({ saved: 0, failed: 0 });
 });
 
 describe('useImportRecipes', () => {
@@ -134,5 +137,80 @@ describe('useImportRecipes', () => {
     (readPickedJson as jest.Mock).mockRejectedValue(new Error('Could not read file — is it valid JSON?'));
     const result = await run();
     expect(result.current.status).toEqual({ type: 'error', message: 'Could not read file — is it valid JSON?' });
+  });
+});
+
+describe('useImportRecipes — pictures', () => {
+  const withUrl = (id: string, image_url?: unknown) => ({ ...recipe(id), image_url });
+  const ids = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
+
+  beforeEach(() => {
+    (upsertRecipes as jest.Mock).mockResolvedValue({ added: ids(41, 'a'), updated: ids(13, 'u') });
+  });
+
+  it('shows "Fetching pictures…" while images run, then the counts', async () => {
+    (readPickedJson as jest.Mock).mockResolvedValue({
+      schema_version: '1', kind: 'recipe_library', recipes: [withUrl('a', 'https://x/a.jpg')],
+    });
+    let finish!: (r: { saved: number; failed: number }) => void;
+    (fetchRecipeImages as jest.Mock).mockReturnValue(new Promise((r) => { finish = r; }));
+    const onSuccess = jest.fn();
+    const { result } = renderHook(() => useImportRecipes(onSuccess));
+
+    let running!: Promise<void>;
+    act(() => { running = result.current.importRecipes(); });
+    await waitFor(() => expect(result.current.status).toEqual({
+      type: 'loading', message: 'Added 41 recipes, updated 13. Fetching pictures…',
+    }));
+    expect(onSuccess).not.toHaveBeenCalled();
+
+    await act(async () => { finish({ saved: 1, failed: 0 }); await running; });
+    expect(result.current.status).toEqual({ type: 'success', message: 'Added 41 recipes, updated 13.' });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [3, "Added 41 recipes, updated 13. 3 pictures couldn't be downloaded."],
+    [1, "Added 41 recipes, updated 13. 1 picture couldn't be downloaded."],
+  ])('says when %i picture(s) failed', async (failed, message) => {
+    (readPickedJson as jest.Mock).mockResolvedValue({
+      schema_version: '1', kind: 'recipe_library', recipes: [withUrl('a', 'https://x/a.jpg')],
+    });
+    (fetchRecipeImages as jest.Mock).mockResolvedValue({ saved: 0, failed });
+    const result = await run();
+    expect(result.current.status).toEqual({ type: 'success', message });
+  });
+
+  it('requests only recipes with a non-blank image_url, trimmed', async () => {
+    (readPickedJson as jest.Mock).mockResolvedValue({
+      schema_version: '1', kind: 'recipe_library',
+      recipes: [withUrl('a', ' https://x/a.jpg '), withUrl('b'), withUrl('c', '   ')],
+    });
+    await run();
+    expect(fetchRecipeImages).toHaveBeenCalledTimes(1);
+    expect((fetchRecipeImages as jest.Mock).mock.calls[0].slice(0, 2))
+      .toEqual([mockDb, [{ recipeId: 'a', imageUrl: 'https://x/a.jpg' }]]);
+  });
+
+  it('does not fetch at all when no recipe has a picture', async () => {
+    (readPickedJson as jest.Mock).mockResolvedValue(file('a', 'b'));
+    const result = await run();
+    expect(fetchRecipeImages).not.toHaveBeenCalled();
+    expect(result.current.status).toEqual({ type: 'success', message: 'Added 41 recipes, updated 13.' });
+  });
+
+  it('still reports success when fetching pictures throws', async () => {
+    (readPickedJson as jest.Mock).mockResolvedValue({
+      schema_version: '1', kind: 'recipe_library', recipes: [withUrl('a', 'https://x/a.jpg')],
+    });
+    (fetchRecipeImages as jest.Mock).mockRejectedValue(new Error('boom'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const onSuccess = jest.fn();
+    const { result } = renderHook(() => useImportRecipes(onSuccess));
+    await act(async () => { await result.current.importRecipes(); });
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toEqual({ type: 'success', message: 'Added 41 recipes, updated 13.' });
   });
 });

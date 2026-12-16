@@ -81,6 +81,8 @@ export default function RecipesScreen() {
         >
           {status.message}
         </AppText>
+      ) : status.type === "loading" && status.message ? (
+        <AppText color="textSecondary" style={styles.status}>{status.message}</AppText>
       ) : null}
     </>
   );
