@@ -73,6 +73,9 @@ jest.mock('../../hooks/useIngredientSuggestions', () => ({
   }),
 }));
 
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn().mockResolvedValue({ type: 'opened' }) }));
+
+import * as WebBrowser from 'expo-web-browser';
 import RecipeDetailScreen from '../../app/recipe/[id]';
 
 function setNotes(notes: string | null) {
@@ -344,5 +347,50 @@ describe('RecipeDetailScreen — serves', () => {
     fireEvent.press(getByLabelText('Edit serves, currently 3'));
     fireEvent.press(getByText('Done'));
     await waitFor(() => expect(queryByLabelText('Increase serves')).toBeNull());
+  });
+});
+
+describe('RecipeDetailScreen — provenance', () => {
+  const URL = 'https://example.com/r';
+  function setProv(extra: Record<string, unknown>) {
+    mockRecipesState.current = [{ ...mockRecipeBase, ...extra }];
+  }
+  beforeEach(() => (WebBrowser.openBrowserAsync as jest.Mock).mockClear());
+
+  it('shows creator and link, and opens the original', () => {
+    setProv({ creator: '@hermanathome', source_url: URL });
+    const { getByText, getByRole } = render(<RecipeDetailScreen />);
+    expect(getByText('@hermanathome · Open original')).toBeTruthy();
+    fireEvent.press(getByRole('link'));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(URL);
+  });
+
+  it('adds the @ only when missing', () => {
+    setProv({ creator: 'hermanathome', source_url: URL });
+    const { getByText } = render(<RecipeDetailScreen />);
+    expect(getByText('@hermanathome · Open original')).toBeTruthy();
+  });
+
+  it('shows the link alone without a creator', () => {
+    setProv({ creator: null, source_url: URL });
+    const { getByText } = render(<RecipeDetailScreen />);
+    expect(getByText('Open original')).toBeTruthy();
+  });
+
+  it('shows nothing without a source_url', () => {
+    setProv({ creator: '@x', source_url: null });
+    const { queryByText, queryByRole } = render(<RecipeDetailScreen />);
+    expect(queryByText(/Open original/)).toBeNull();
+    expect(queryByRole('link')).toBeNull();
+  });
+
+  it('shows the completeness label, and none for full', () => {
+    setProv({ completeness: 'amounts_missing' });
+    const first = render(<RecipeDetailScreen />);
+    expect(first.getByText('Amounts missing')).toBeTruthy();
+    first.unmount();
+    setProv({ completeness: 'full' });
+    const { queryByText } = render(<RecipeDetailScreen />);
+    expect(queryByText('Amounts missing')).toBeNull();
   });
 });

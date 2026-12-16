@@ -3,6 +3,7 @@ import { TouchableOpacity, View, StyleSheet } from 'react-native';
 import { AppText } from './ui/AppText';
 import { colors, spacing, radius, shadow, font } from '../constants/tokens';
 import { formatCookTime } from '../lib/format';
+import { completenessLabel } from '../lib/recipes/completeness';
 import type { Recipe } from '../hooks/useRecipes';
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
 
 export function RecipeCard({ recipe, onPress, inPlan = false }: Props) {
   const timeLabel = formatCookTime(recipe.prep_minutes, recipe.cook_minutes);
+
+  const caveat = completenessLabel(recipe.completeness ?? null);
 
   return (
     <TouchableOpacity
@@ -44,6 +47,9 @@ export function RecipeCard({ recipe, onPress, inPlan = false }: Props) {
         <AppText weight="regular" color="textTertiary" size="sm"> · </AppText>
         <AppText weight="regular" color="textTertiary" size="sm">{timeLabel}</AppText>
       </View>
+      {caveat ? (
+        <AppText weight="regular" color="textTertiary" size="xs">{caveat}</AppText>
+      ) : null}
     </TouchableOpacity>
   );
 }

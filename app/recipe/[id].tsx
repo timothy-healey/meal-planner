@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import * as WebBrowser from 'expo-web-browser';
 import { GreenHeader } from '../../components/ui/GreenHeader';
 import { AppText } from '../../components/ui/AppText';
 import { CategoryHeader } from '../../components/ui/CategoryHeader';
@@ -17,6 +18,7 @@ import { useRecipeIngredients } from '../../hooks/useRecipeIngredients';
 import { rollupMacros } from '../../lib/rollupMacros';
 import { formatAmount } from '../../lib/amount';
 import { formatCookTime } from '../../lib/format';
+import { completenessLabel } from '../../lib/recipes/completeness';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius } from '../../constants/tokens';
 import * as Haptics from 'expo-haptics';
@@ -56,6 +58,9 @@ export default function RecipeDetailScreen() {
   }
 
   const timeLabel = formatCookTime(recipe.prep_minutes, recipe.cook_minutes);
+  const caveat = completenessLabel(recipe.completeness ?? null);
+  const creator = recipe.creator?.trim();
+  const sourceText = `${creator ? `${creator.startsWith('@') ? creator : `@${creator}`} · ` : ''}Open original`;
   const rollup = rollupMacros(recipe.ingredients, links, recipe.servings);
   const prefix = rollup?.isPartial ? '~' : '';
 
@@ -171,6 +176,19 @@ export default function RecipeDetailScreen() {
           <AppText weight="extrabold" color="onGreen" size="2xl" numberOfLines={2}>
             {recipe.title}
           </AppText>
+          {recipe.source_url ? (
+            <TouchableOpacity
+              onPress={() => WebBrowser.openBrowserAsync(recipe.source_url as string)}
+              style={styles.sourceLink}
+              accessibilityRole="link"
+              accessibilityLabel={sourceText}
+            >
+              <AppText weight="semibold" color="onGreenSubtle" size="sm">{sourceText}</AppText>
+            </TouchableOpacity>
+          ) : null}
+          {caveat ? (
+            <AppText weight="regular" color="onGreenSubtle" size="xs">{caveat}</AppText>
+          ) : null}
           <View style={styles.pillRow}>
             {rollup ? (
               <>
@@ -341,6 +359,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  sourceLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   notesBody: {
     padding: spacing[4],
   },

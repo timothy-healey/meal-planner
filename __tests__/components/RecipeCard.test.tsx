@@ -92,4 +92,19 @@ describe('RecipeCard — in-plan marker', () => {
     fireEvent.press(getByLabelText(/in this week's plan/i));
     expect(onPress).toHaveBeenCalled();
   });
+
+  it('shows the completeness label when the recipe has a caveat', () => {
+    const { getByText } = render(
+      <RecipeCard recipe={{ ...RECIPE, completeness: 'amounts_estimated' }} onPress={jest.fn()} />,
+    );
+    expect(getByText('Amounts estimated')).toBeTruthy();
+  });
+
+  it('shows no label for a full recipe', () => {
+    const { queryByText } = render(
+      <RecipeCard recipe={{ ...RECIPE, completeness: 'full' }} onPress={jest.fn()} />,
+    );
+    expect(queryByText('Amounts estimated')).toBeNull();
+    expect(queryByText('Incomplete recipe')).toBeNull();
+  });
 });
