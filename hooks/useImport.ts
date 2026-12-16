@@ -4,6 +4,7 @@ import { File, Paths } from 'expo-file-system';
 import { useDb, usePlanVersion } from '../providers/DatabaseProvider';
 import { validatePlan, ValidationError } from '../lib/import/validate';
 import { transformPlan } from '../lib/import/transform';
+import { upsertRecipes } from '../lib/import/upsertRecipes';
 import type { MealPlan } from '../meal_plan.types';
 
 export type ImportStatus =
@@ -61,24 +62,8 @@ export function useImport(onSuccess?: () => void) {
       // Deactivate all plans
       await db.runAsync('UPDATE weekly_plans SET is_active = 0');
 
-      // Upsert recipes (preserve is_favourite on conflict)
-      for (const r of recipes) {
-        await db.runAsync(
-          `INSERT INTO recipes (id,title,meal_type,servings,calories_per_serve,protein_per_serve_g,
-            cook_method,prep_minutes,cook_minutes,ingredients_json,method_steps_json,source,created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-           ON CONFLICT(id) DO UPDATE SET
-             title=excluded.title, meal_type=excluded.meal_type, servings=excluded.servings,
-             calories_per_serve=excluded.calories_per_serve,
-             protein_per_serve_g=excluded.protein_per_serve_g,
-             cook_method=excluded.cook_method, prep_minutes=excluded.prep_minutes,
-             cook_minutes=excluded.cook_minutes, ingredients_json=excluded.ingredients_json,
-             method_steps_json=excluded.method_steps_json`,
-          [r.id, r.title, r.meal_type, r.servings, r.calories_per_serve, r.protein_per_serve_g,
-           r.cook_method, r.prep_minutes, r.cook_minutes, r.ingredients_json, r.method_steps_json,
-           r.source, r.created_at]
-        );
-      }
+      // Upsert recipes (never overwrites favourite, notes, created_at or images)
+      await upsertRecipes(db, recipes);
 
       // Insert weekly plan
       await db.runAsync(
