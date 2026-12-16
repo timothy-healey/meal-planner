@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
-import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
 import { useDb, usePlanVersion } from '../providers/DatabaseProvider';
 import { validatePlan, ValidationError } from '../lib/import/validate';
 import { transformPlan } from '../lib/import/transform';
+import { readPickedJson } from '../lib/import/readPickedJson';
 import { upsertRecipes } from '../lib/import/upsertRecipes';
 import type { MealPlan } from '../meal_plan.types';
 
@@ -21,24 +20,15 @@ export function useImport(onSuccess?: () => void) {
   const importPlan = useCallback(async () => {
     setStatus({ type: 'loading' });
 
-    // 1. Pick file
-    const result = await DocumentPicker.getDocumentAsync({ type: 'application/json' });
-    if (result.canceled) { setStatus({ type: 'idle' }); return; }
-
-    // 2. Read + parse
-    // Copy to local cache first — content:// URIs from the picker can't be read directly on Android
+    // 1. Pick, read + parse
     let data: unknown;
     try {
-      const src = new File(result.assets[0].uri);
-      const dest = new File(Paths.cache, 'meal_plan_import.json');
-      await src.copy(dest, { overwrite: true });
-      const raw = await dest.text();
-      dest.delete();
-      data = JSON.parse(raw);
-    } catch {
-      setStatus({ type: 'error', message: 'Could not read file — is it valid JSON?' });
+      data = await readPickedJson();
+    } catch (e) {
+      setStatus({ type: 'error', message: (e as Error).message });
       return;
     }
+    if (data === 'cancelled') { setStatus({ type: 'idle' }); return; }
 
     // 3. Validate
     try {
