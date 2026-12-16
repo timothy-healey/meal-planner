@@ -64,7 +64,8 @@ export default function RecipesScreen() {
           <AppText weight="extrabold" size="2xl" color="onGreen">Recipes</AppText>
           <TouchableOpacity
             onPress={importRecipes}
-            style={styles.importBtn}
+            disabled={status.type === "loading"}
+            style={[styles.importBtn, status.type === "loading" && styles.importBtnBusy]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
             accessibilityLabel="Import recipes"
@@ -97,6 +98,7 @@ export default function RecipesScreen() {
           <EmptyState
             onImport={() => router.push("/settings")}
             onImportRecipes={importRecipes}
+            importingRecipes={status.type === "loading"}
           />
         </View>
       </View>
@@ -147,6 +149,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
   content: { paddingTop: spacing[2], paddingBottom: spacing[10] },
   emptyContainer: { flex: 1, backgroundColor: colors.cream },
+  importBtnBusy: { opacity: 0.5 },
   importBtn: {
     flexDirection: "row", alignItems: "center", gap: spacing[1],
     backgroundColor: colors.headerPill,

@@ -29,14 +29,28 @@ export function recipeImageUri(name: string | null): string | null {
  * Returns the new filename. Nothing lands in the directory unless the resize succeeded.
  */
 export async function storeRecipeImage(sourceUri: string, recipeId: string): Promise<string> {
-  const original = await ImageManipulator.manipulate(sourceUri).renderAsync();
-  const { width, height } = original;
-  const context = ImageManipulator.manipulate(original);
-  if (Math.max(width, height) > LONG_EDGE) {
-    context.resize(width >= height ? { width: LONG_EDGE } : { height: LONG_EDGE });
+  // Each render and context holds native memory until released.
+  const toRelease: { release(): void }[] = [];
+  let saved: { uri: string };
+  try {
+    const first = ImageManipulator.manipulate(sourceUri);
+    toRelease.push(first);
+    const original = await first.renderAsync();
+    toRelease.push(original);
+    const { width, height } = original;
+    const context = ImageManipulator.manipulate(original);
+    toRelease.push(context);
+    if (Math.max(width, height) > LONG_EDGE) {
+      context.resize(width >= height ? { width: LONG_EDGE } : { height: LONG_EDGE });
+    }
+    const resized = await context.renderAsync();
+    toRelease.push(resized);
+    saved = await resized.saveAsync({ compress: JPEG_QUALITY, format: SaveFormat.JPEG });
+  } finally {
+    for (const ref of toRelease) {
+      try { ref.release(); } catch { /* already released */ }
+    }
   }
-  const resized = await context.renderAsync();
-  const saved = await resized.saveAsync({ compress: JPEG_QUALITY, format: SaveFormat.JPEG });
 
   const output = new File(saved.uri);
   try {
@@ -70,13 +84,16 @@ async function fetchOne(db: SQLiteDatabase, { recipeId, imageUrl }: ImageRequest
   if (row.image_url === imageUrl && recipeImageUri(row.image_file) !== null) return 'skipped';
 
   // Download into the cache first: a cut-off or rejected download never reaches the image directory.
-  const temp = new File(Paths.cache, `recipe-image-${safeName(recipeId)}-${Date.now()}`);
+  let temp: File | null = null;
   let stored: string | null = null;
   try {
     const response = await fetch(imageUrl);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const type = response.headers.get('content-type') ?? '';
-    if (!type.toLowerCase().startsWith('image/')) throw new Error(`Not an image: ${type || 'no type'}`);
+    const type = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (!type.startsWith('image/')) throw new Error(`Not an image: ${type || 'no type'}`);
+    // The decoder wants a recognisable extension on the file name.
+    const ext = type.startsWith('image/png') ? 'png' : type.startsWith('image/webp') ? 'webp' : 'jpg';
+    temp = new File(Paths.cache, `recipe-image-${safeName(recipeId)}-${Date.now()}.${ext}`);
     temp.write(await response.bytes());
 
     stored = await storeRecipeImage(temp.uri, recipeId);
@@ -88,7 +105,7 @@ async function fetchOne(db: SQLiteDatabase, { recipeId, imageUrl }: ImageRequest
     console.warn(`Couldn't download the picture for recipe ${recipeId}`, e);
     return 'failed';
   } finally {
-    try { if (temp.exists) temp.delete(); } catch { /* the cache is the system's to clear */ }
+    try { if (temp?.exists) temp.delete(); } catch { /* the cache is the system's to clear */ }
   }
   if (row.image_file && row.image_file !== stored) {
     await deleteRecipeImage(row.image_file).catch(() => {});

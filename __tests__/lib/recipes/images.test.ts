@@ -44,6 +44,8 @@ let mockSize = { width: 1600, height: 1200 };
 let mockRenderError: Error | null = null;
 const mockResize = jest.fn();
 const mockSave = jest.fn();
+const mockRelease = jest.fn();
+let mockSaveError: Error | null = null;
 let mockSaveCount = 0;
 jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg', PNG: 'png', WEBP: 'webp' },
@@ -51,6 +53,7 @@ jest.mock('expo-image-manipulator', () => ({
     manipulate: (source: unknown) => {
       let size = { ...mockSize };
       const ctx = {
+        release: mockRelease,
         resize: (s: { width?: number; height?: number }) => {
           mockResize(s);
           const scale = s.width ? s.width / size.width : s.height! / size.height;
@@ -62,8 +65,10 @@ jest.mock('expo-image-manipulator', () => ({
           if (typeof source === 'string' && !mockFs.has(source)) throw new Error('no source');
           return {
             ...size,
+            release: mockRelease,
             saveAsync: async (opts: unknown) => {
               mockSave(opts);
+              if (mockSaveError) throw mockSaveError;
               const uri = `file:///cache/ImageManipulator/out-${++mockSaveCount}.jpg`;
               mockFs.set(uri, new Uint8Array([9]));
               return { uri, ...size };
@@ -110,6 +115,7 @@ beforeEach(() => {
   rows.clear();
   mockSize = { width: 1600, height: 1200 };
   mockRenderError = null;
+  mockSaveError = null;
   (fetch as jest.Mock).mockImplementation(async () => respond());
 });
 afterEach(() => warn.mockRestore());
@@ -161,6 +167,23 @@ describe('fetchRecipeImages', () => {
     expect(params).toEqual([expect.stringMatching(/^r1-\d+\.jpg$/), 'https://x/new.jpg', 'r1']);
     expect(imageFiles()).toEqual([`${IMAGE_DIR}/${params[0]}`]);
     expect(cacheFiles()).toEqual([]);
+  });
+
+  it.each([
+    ['image/png', 'png'],
+    ['image/webp', 'webp'],
+    ['image/jpeg', 'jpg'],
+    ['image/gif', 'jpg'],
+  ])('names the temp download for %s with .%s', async (type, ext) => {
+    rows.set('r1', { image_file: null, image_source: null, image_url: null });
+    (fetch as jest.Mock).mockResolvedValue(respond({ type }));
+    const seen: string[] = [];
+    const realSet = mockFs.set.bind(mockFs);
+    const spy = jest.spyOn(mockFs, 'set').mockImplementation((k, v) => { seen.push(k); return realSet(k, v); });
+    await run([{ recipeId: 'r1', imageUrl: 'https://x/a' }]);
+    spy.mockRestore();
+    const temp = seen.find((u) => u.startsWith('file:///cache/recipe-image-'));
+    expect(temp).toMatch(new RegExp(`\\.${ext}$`));
   });
 
   it('downloads a recipe that has no picture yet', async () => {
@@ -269,6 +292,18 @@ describe('storeRecipeImage', () => {
     expect(name).toMatch(/^r1-\d+\.jpg$/);
     expect(imageFiles()).toEqual([`${IMAGE_DIR}/${name}`]);
     expect(cacheFiles()).toEqual(['file:///cache/src']); // the caller owns the source
+  });
+
+  it('releases every native image reference once saved', async () => {
+    await storeRecipeImage('file:///cache/src', 'r1');
+    expect(mockRelease).toHaveBeenCalledTimes(4); // two contexts, the original and the resized image
+  });
+
+  it('releases them when saving throws, and leaves no file', async () => {
+    mockSaveError = new Error('disk full');
+    await expect(storeRecipeImage('file:///cache/src', 'r1')).rejects.toThrow('disk full');
+    expect(mockRelease).toHaveBeenCalledTimes(4);
+    expect(imageFiles()).toEqual([]);
   });
 
   it('resizes a landscape picture by width', async () => {
