@@ -453,3 +453,22 @@ describe('IngredientSheet generic name', () => {
     expect(run('')).toBe('chicken thighs');
   });
 });
+
+describe('IngredientSheet without the generic name field', () => {
+  it('hides the field, and renaming the product sets nutrition.item_name from the Name', () => {
+    const onSave = jest.fn();
+    const { queryByLabelText, getByDisplayValue, getByText } = render(
+      <IngredientSheet
+        visible mode="edit" showGenericName={false}
+        initialIngredient={{ item: 'oat milk', amount: { kind: 'measured', value: 100, unit: 'g' } }}
+        existingEntry={EXISTING} onSave={onSave} onClose={jest.fn()}
+      />,
+    );
+    expect(queryByLabelText('Generic name')).toBeNull();
+    fireEvent.changeText(getByDisplayValue('oat milk'), 'Barista Oat Milk');
+    fireEvent.press(getByText('Done'));
+    const { ingredient, nutrition } = onSave.mock.calls[0][0];
+    expect(nutrition.item_name).toBe('barista oat milk');
+    expect(ingredient).not.toHaveProperty('item_name');
+  });
+});

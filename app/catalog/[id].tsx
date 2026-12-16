@@ -263,6 +263,7 @@ export default function CatalogDetailScreen() {
         mode="edit"
         initialIngredient={{ item: product.item_name, amount: { kind: 'measured', value: 100, unit: 'g' } }}
         existingEntry={product}
+        showGenericName={false}
         onSave={handleEditSave}
         onClose={() => setEditVisible(false)}
       />

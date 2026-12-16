@@ -40,6 +40,8 @@ interface Props {
   }) => void;
   onDelete?: () => void;
   onClose: () => void;
+  /** Hide the Generic name field where the Name already is the product's generic name (catalog). */
+  showGenericName?: boolean;
 }
 
 export function IngredientSheet({
@@ -50,6 +52,7 @@ export function IngredientSheet({
   onSave,
   onDelete,
   onClose,
+  showGenericName = true,
 }: Props) {
   const [name, setName] = useState("");
   const [genericName, setGenericName] = useState("");
@@ -254,7 +257,7 @@ export function IngredientSheet({
       (brand.trim() !== "" || trimmedProductName !== "" ||
        cal !== "" || protein !== "" || carbs !== "" || fat !== "");
 
-    const trimmedGeneric = genericName.trim();
+    const trimmedGeneric = showGenericName ? genericName.trim() : "";
 
     const nutrition: ProductInput | null = hasNutritionInput
       ? {
@@ -327,6 +330,8 @@ export function IngredientSheet({
             )}
           </View>
 
+          {showGenericName && (
+            <>
           <TextInput
             style={styles.genericInput}
             value={genericName}
@@ -338,6 +343,8 @@ export function IngredientSheet({
           <AppText weight="medium" size="xs" color="textTertiary" style={styles.genericHint}>
             What you'd buy, e.g. spring onion
           </AppText>
+            </>
+          )}
 
           {!noteMode && (
           <View style={styles.amtRow}>
