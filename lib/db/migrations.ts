@@ -210,8 +210,11 @@ interface DerivedRow {
  *
  * Losers are deleted before any key is written: `item_category_map.item_key`
  * is a primary key, and `idx_shopping_item_key` is unique per plan.
+ *
+ * Also run by backup restore: a 2.0/2.1 backup brings `product:` keys back
+ * into a database that is already at v8. A no-op when there are none.
  */
-async function rewriteProductKeys(db: SQLiteDatabase): Promise<void> {
+export async function rewriteProductKeys(db: SQLiteDatabase): Promise<void> {
   const products = await db.getAllAsync<{ id: string; item_name: string }>(
     'SELECT id, item_name FROM products',
   );

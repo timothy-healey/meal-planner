@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { runMigrations } from '../../../lib/db/migrations';
+import { runMigrations, rewriteProductKeys } from '../../../lib/db/migrations';
 
 /**
  * Executes the real migration SQL against a real SQLite database.
@@ -194,6 +194,62 @@ describe('runMigrations against real SQLite', () => {
       .toEqual([{ is_checked: 0 }]);
     expect(rows(db, "SELECT 1 FROM shopping_items WHERE item_key LIKE 'product:%'"))
       .toHaveLength(0);
+  });
+
+  it('rewriteProductKeys re-keys product rows restored into an already-v8 database', async () => {
+    // A 2.0/2.1 backup restored after the upgrade: the migration has already
+    // run, so the restore must rewrite what it brought back.
+    const db = new DatabaseSync(':memory:');
+    seedV7(db);
+    seedV7Keys(db);
+    // Stand in for "already at v8": run the full migration on clean keys first.
+    const snapshot = {
+      map: rows(db, 'SELECT * FROM item_category_map'),
+      items: rows(db, "SELECT * FROM shopping_items WHERE plan_id = 'w1'"),
+    };
+    db.exec("DELETE FROM item_category_map; DELETE FROM shopping_items WHERE plan_id = 'w1';");
+    await runMigrations(adapter(db) as never);
+    expect(version(db)).toBe(8);
+    for (const r of snapshot.map) {
+      db.prepare('INSERT INTO item_category_map (item_key, category, updated_at) VALUES (?, ?, ?)')
+        .run(r.item_key, r.category, r.updated_at);
+    }
+    for (const r of snapshot.items) {
+      db.prepare(`INSERT INTO shopping_items
+        (id, plan_id, category, category_order, item_order, name, qty, estimated_price,
+         is_checked, item_key, planned_qty)
+        VALUES (?, ?, ?, 0, 0, ?, ?, 0, ?, ?, ?)`)
+        .run(r.id, r.plan_id, r.category, r.name, r.qty, r.is_checked, r.item_key, r.planned_qty);
+    }
+
+    await rewriteProductKeys(adapter(db) as never);
+
+    expect(rows(db, 'SELECT item_key, category FROM item_category_map ORDER BY item_key'))
+      .toEqual([
+        { item_key: 'name:chicken breast', category: 'Frozen' },
+        { item_key: 'name:onion', category: 'Fresh Produce' },
+      ]);
+    expect(rows(db, `SELECT id, item_key FROM shopping_items WHERE plan_id = 'w1' ORDER BY id`))
+      .toEqual([
+        { id: 's2', item_key: 'name:chicken breast' },
+        { id: 's3', item_key: 'name:rice' },
+        { id: 's4', item_key: 'name:tuna' },
+        { id: 's5', item_key: 'name:onion' },
+      ]);
+  });
+
+  it('rewriteProductKeys changes nothing when there are no product keys', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedV7(db);
+    seedV7Keys(db);
+    await runMigrations(adapter(db) as never);
+    const before = {
+      map: rows(db, 'SELECT * FROM item_category_map ORDER BY item_key'),
+      items: rows(db, 'SELECT * FROM shopping_items ORDER BY id'),
+    };
+    await rewriteProductKeys(adapter(db) as never);
+    expect(rows(db, 'SELECT * FROM item_category_map ORDER BY item_key')).toEqual(before.map);
+    expect(rows(db, 'SELECT * FROM shopping_items ORDER BY id')).toEqual(before.items);
   });
 
   it('reports the version it started from', async () => {

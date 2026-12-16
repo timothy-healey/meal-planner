@@ -31,7 +31,13 @@ jest.mock('expo-file-system', () => ({
 
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
-jest.mock('../../lib/db/migrations', () => ({ runMigrations: jest.fn() }));
+jest.mock('../../lib/db/migrations', () => ({
+  runMigrations: jest.fn(),
+  rewriteProductKeys: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('../../lib/plan/reDeriveActivePlan', () => ({
+  reDeriveActivePlan: jest.fn().mockResolvedValue(undefined),
+}));
 
 const mockDb = { getAllAsync: jest.fn().mockResolvedValue([]), runAsync: jest.fn() };
 jest.mock('../../providers/DatabaseProvider', () => ({ useDb: () => mockDb }));
@@ -342,5 +348,96 @@ describe('useBackup — recipe provenance and image columns (2.2)', () => {
     for (const c of ['source_url', 'creator', 'completeness', 'image_file', 'image_source', 'image_url']) {
       expect(sql).not.toContain(c);
     }
+  });
+});
+
+describe('useBackup — restoring a pre-2.2 backup re-keys product lines', () => {
+  const { rewriteProductKeys } = require('../../lib/db/migrations');
+  const { reDeriveActivePlan } = require('../../lib/plan/reDeriveActivePlan');
+
+  /** One timeline of DB statements and the two calls, in the order they ran. */
+  let order: string[];
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    order = [];
+    mockDb.getAllAsync.mockClear().mockResolvedValue([]);
+    mockDb.runAsync.mockReset().mockImplementation(async (sql: string) => {
+      order.push(String(sql).split(' (')[0]);
+    });
+    (rewriteProductKeys as jest.Mock).mockReset().mockImplementation(async () => {
+      order.push('rewriteProductKeys');
+    });
+    (reDeriveActivePlan as jest.Mock).mockReset().mockImplementation(async () => {
+      order.push('reDeriveActivePlan');
+    });
+  });
+
+  async function restore(backup: object, onRestore?: () => void) {
+    const { File } = require('expo-file-system');
+    (File as jest.Mock).mockImplementationOnce(() => ({
+      uri: 'file:///x.json',
+      text: jest.fn().mockResolvedValue(JSON.stringify(backup)),
+    }));
+    require('expo-document-picker').getDocumentAsync.mockResolvedValue({
+      canceled: false, assets: [{ uri: 'file:///x.json' }],
+    });
+    const { result } = renderHook(() => useBackup(onRestore));
+    await waitFor(() => expect(result.current.folderName).toBeDefined());
+    let preview: any;
+    await act(async () => { preview = await result.current.restoreBackup(); });
+    await act(async () => { await preview.execute(); });
+    return result;
+  }
+
+  const v21 = {
+    backup_version: '2.1',
+    weekly_plans: [{ id: 'w1', week_starting: '2026-12-14', is_active: 1, meta_json: '{}',
+      strategy_json: '{}', days_json: '[]', batch_plan_json: '[]', created_at: 'x',
+      source: 'self_built' }],
+    products: [{ id: 'p1', brand: 'Coles', product_name: 'Breast', item_name: 'Chicken breast',
+      updated_at: 'x' }],
+    item_category_map: [{ item_key: 'product:p1', category: 'Meat & Poultry', updated_at: 'x' }],
+    shopping_items: [{ id: 's1', plan_id: 'w1', category: 'Meat & Poultry', category_order: 0,
+      item_order: 0, name: 'Chicken breast', qty: '500 g', estimated_price: 0,
+      is_checked: 1, item_key: 'product:p1', planned_qty: '500 g' }],
+  };
+
+  it('rewrites product keys after the inserts, before COMMIT, then re-derives', async () => {
+    await restore(v21);
+
+    expect(rewriteProductKeys).toHaveBeenCalledTimes(1);
+    expect(rewriteProductKeys).toHaveBeenCalledWith(mockDb);
+    expect(reDeriveActivePlan).toHaveBeenCalledTimes(1);
+
+    const rewrite = order.indexOf('rewriteProductKeys');
+    const lastInsert = order.map((s, i) => (s.startsWith('INSERT') ? i : -1))
+      .reduce((a, b) => Math.max(a, b));
+    expect(order.indexOf('INSERT OR REPLACE INTO item_category_map')).toBeLessThan(rewrite);
+    expect(order.indexOf('INSERT OR REPLACE INTO shopping_items')).toBeLessThan(rewrite);
+    expect(lastInsert).toBeLessThan(rewrite);
+    expect(rewrite).toBeLessThan(order.indexOf('COMMIT'));
+    expect(order.indexOf('COMMIT')).toBeLessThan(order.indexOf('reDeriveActivePlan'));
+  });
+
+  it('still reports success when the re-derivation fails', async () => {
+    (reDeriveActivePlan as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const onRestore = jest.fn();
+    const result = await restore(v21, onRestore);
+    expect(result.current.status).toEqual({ type: 'success', message: 'Backup restored' });
+    expect(onRestore).toHaveBeenCalled();
+    expect(order).not.toContain('ROLLBACK');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('rolls back, and does not re-derive, when the rewrite fails', async () => {
+    (rewriteProductKeys as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+    const result = await restore(v21);
+    expect(order).toContain('ROLLBACK');
+    expect(order).not.toContain('COMMIT');
+    expect(reDeriveActivePlan).not.toHaveBeenCalled();
+    expect(result.current.status.type).toBe('error');
   });
 });
