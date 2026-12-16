@@ -53,4 +53,15 @@ describe('upsertRecipes', () => {
     const written = params.find((p) => typeof p === 'string' && p.includes('item_name')) as string;
     expect(JSON.parse(written)[0].item_name).toBe('Flour');
   });
+
+  it('a repeated new id updates the first copy: one insert, the last copy wins', async () => {
+    const first = { ...row('n1'), title: 'First' };
+    const second = { ...row('n1'), title: 'Second' };
+    const res = await upsertRecipes(mockDb as any, [first, second]);
+    expect(res).toEqual({ added: ['n1'], updated: ['n1'] });
+    const calls = mockDb.runAsync.mock.calls;
+    expect(calls.filter(([sql]) => String(sql).includes('INSERT INTO recipes'))).toHaveLength(1);
+    expect(String(calls[1][0])).toContain('UPDATE recipes');
+    expect(calls[1][1]).toContain('Second');
+  });
 });

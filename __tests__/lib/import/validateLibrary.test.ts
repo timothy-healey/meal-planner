@@ -52,9 +52,33 @@ describe('validateRecipeLibrary', () => {
     ['ingredients not array', { ingredients: 'beef' }, 'Recipe "beef_stew": ingredients must be a list'],
     ['ingredient no item', { ingredients: [{ amount: { kind: 'note', text: 'x' } }] }, 'Recipe "beef_stew": ingredients[0].item is required'],
     ['non-string image_url', { image_url: 5 }, 'Recipe "beef_stew": image_url must be text'],
+    ['ingredient amount missing', { ingredients: [{ item: 'beef' }] }, 'Recipe "beef_stew": ingredients[0].amount must be a measured, custom or note amount'],
+    ['ingredient amount null', { ingredients: [{ item: 'beef', amount: null }] }, 'Recipe "beef_stew": ingredients[0].amount must be a measured, custom or note amount'],
+    ['amount unknown kind', { ingredients: [{ item: 'beef', amount: { kind: 'pinch' } }] }, 'Recipe "beef_stew": ingredients[0].amount must be a measured, custom or note amount'],
+    ['measured value text', { ingredients: [{ item: 'a', amount: { kind: 'measured', value: '5', unit: 'g' } }, { item: 'b', amount: { kind: 'note', text: 'x' } }] }, 'Recipe "beef_stew": ingredients[0].amount must be a measured, custom or note amount'],
+    ['measured bad unit', { ingredients: [{ item: 'a', amount: { kind: 'measured', value: 5, unit: 'cups' } }] }, 'Recipe "beef_stew": ingredients[0].amount must be a measured, custom or note amount'],
+    ['custom without unit', { ingredients: [{ item: 'a', amount: { kind: 'custom', value: 5 } }] }, 'Recipe "beef_stew": ingredients[0].amount must be a measured, custom or note amount'],
+    ['note without text', { ingredients: [{ item: 'a', amount: { kind: 'note' } }] }, 'Recipe "beef_stew": ingredients[0].amount must be a measured, custom or note amount'],
+    ['method_steps missing', { method_steps: undefined }, 'Recipe "beef_stew": method_steps must be a list of text'],
+    ['method_steps a string', { method_steps: 'Cook.' }, 'Recipe "beef_stew": method_steps must be a list of text'],
+    ['method_steps with a non-string', { method_steps: ['Cook.', 2] }, 'Recipe "beef_stew": method_steps must be a list of text'],
+    ['cook_method missing', { cook_method: undefined }, 'Recipe "beef_stew": cook_method must be text'],
+    ['non-string creator', { creator: 5 }, 'Recipe "beef_stew": creator must be text'],
+    ['non-string notes', { notes: ['x'] }, 'Recipe "beef_stew": notes must be text'],
+    ['non-string source_url', { source_url: 5 }, 'Recipe "beef_stew": source_url must be text'],
+    ['null creator', { creator: null }, 'Recipe "beef_stew": creator must be text'],
     ['bad completeness', { completeness: 'great' }, 'Recipe "beef_stew": completeness must be one of full, creator_site, method_filled, amounts_missing, amounts_estimated, incomplete'],
   ])('rejects a recipe with %s', (_n, over, expected) => {
     expect(msg(lib([recipe(over)]))).toBe(expected);
+  });
+
+  it('accepts measured, custom and note amounts, and the older string form', () => {
+    expect(msg(lib([recipe({ ingredients: [
+      { item: 'a', amount: { kind: 'measured', value: 2, unit: 'unit' } },
+      { item: 'b', amount: { kind: 'custom', value: 1, unit: 'bunch' } },
+      { item: 'c', amount: { kind: 'note', text: 'to taste' } },
+      { item: 'd', amount: '2 tbsp' },
+    ] })]))).toBeNull();
   });
 
   it('names a recipe without an id by position', () => {

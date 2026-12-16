@@ -37,6 +37,8 @@ export async function upsertRecipes(db: SQLiteDatabase, rows: RecipeRow[]): Prom
          r.is_favourite, r.source, r.notes, r.created_at, r.source_url, r.creator,
          r.completeness, r.image_file, r.image_source, r.image_url]
       );
+      // A repeat of this id in the same batch now takes the UPDATE path: the last copy wins.
+      storedById.set(r.id, r.ingredients_json);
       result.added.push(r.id);
     } else {
       let ingredientsJson = r.ingredients_json;
