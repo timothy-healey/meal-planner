@@ -1,7 +1,7 @@
 # Recipe library import and a better plan picker
 
 **Date:** 2026-12-16
-**Status:** Spec
+**Status:** Spec (vetted: `docs/vet-recipe-library-import-2026-12-16.md`)
 **Builds on:** [Self-built plans](2026-07-27-self-built-plans-design.md)
 
 ## Why
@@ -330,7 +330,8 @@ sharedItems(candidate, planRecipes) → { count, names[] }
 - The plan's item set is the union of `ItemKey.fromIngredient` over every
   ingredient of the recipes currently in the plan.
 - A candidate's shared items are its distinct keys found in that set.
-- **Ignore a short fixed list of staples**: water, salt, pepper, black pepper,
+- **Ignore pantry staples** (`PANTRY_STAPLE_KEYS`, the domain's term, see
+  `PantryStaple`): water, salt, pepper, black pepper,
   oil, olive oil, cooking spray. These are matched on the normalised key.
   Otherwise every recipe "shares" three items. This isn't "ignore note-only
   amounts", because missing amounts are also written as notes (§1), and
@@ -349,9 +350,18 @@ sharedItems(candidate, planRecipes) → { count, names[] }
   stable ids, the six completeness values, °C and metric, and `item_name` rules:
   lowercase, singular, generic, and **reuse an existing `item_name` whenever one
   fits.**
+- **Ingredient names carry no prep** (Tim's call, raised in the vet). `item` is
+  the ingredient as you'd recognise it, with its amount: `"Spring onion"`, 3.
+  Prep (*sliced*, *cubed*) and allocation (*reserve ~400g for wraps*) go in the
+  method, gathered into a first step that starts `Prep:`. This applies to the
+  capture guide and `HOW_TO_REGENERATE.md` alike. Existing recipes keep their
+  names until re-exported and re-imported. DOMAIN.md records the changed rule.
 - **Existing generic names.** `buildClaudeContext` (`lib/exportContext.ts`) adds a
   `item_names` array: every distinct `item_name` in the library, plus
-  Catalog product `item_name`s. That is the vocabulary Claude reuses, which is
+  Catalog product `item_name`s, deduplicated with **Catalog's comparison rule**
+  (`normaliseItemName`), not a looser or stricter one. Generic names stay plain
+  text with no table of their own until renaming one everywhere is a real need
+  (vet F2, Tim confirmed). That is the vocabulary Claude reuses, which is
   what makes exact matching work across separate chats.
 - **Library export for backfill.** The same export also gains `recipes`: the
   full library in recipe-library shape. Tim can then hand it to Claude to add
@@ -406,6 +416,20 @@ for display. It keeps its own copy.
 - `image_slug` in `meal_plan.schema.json` is unrelated (asset-folder slug,
   unused) and is left alone.
 
+### 10. Setting a generic name in the app
+
+*(Vet F3, Tim confirmed.)* `IngredientSheet` gets a **Generic name** field.
+
+- It's filled from the linked product's `item_name` when the ingredient is tagged,
+  otherwise from the ingredient's own `item_name`. It's empty for new ingredients.
+- Saving keeps `item_name` on the ingredient. Today the sheet saves only
+  `{ item, amount }` (`components/IngredientSheet.tsx:268`), so editing an
+  imported ingredient would **wipe** its generic name. That must not happen.
+- When the sheet creates a product, the product's `item_name` is the generic
+  name if one is set, else today's lowercased ingredient name (`:259`).
+- Saving goes through the existing `useRecipeIngredients` update, which already
+  re-derives the active plan. There are no new trigger sites.
+
 ## Edge cases
 
 - File is a plan (`kind` missing): "This is a meal plan file. Use Import plan on
@@ -454,6 +478,7 @@ for display. It keeps its own copy.
 6. Thumbnails: download at import, then picking your own.
 7. Claude-facing schema, capture doc, export additions.
 8. Shared-item hint.
+9. Generic name on the ingredient sheet.
 
 ## Left to the builder
 

@@ -1,13 +1,14 @@
 # DOMAIN.md
 
 ## Product
-A personal meal-planning and grocery app for one. Plans are authored by Claude and
-imported; the app runs the week from there — shop the list in-store, capture real
+A personal meal-planning and grocery app for one. Recipes are captured by Claude and
+imported into a library; a week's plan is either imported from Claude or built in the
+app from that library. The app runs the week from there — shop the list in-store, capture real
 prices, cook, and tag nutrition against a growing product catalog.
 
 ## Stack
 TypeScript · React Native 0.85 / Expo SDK 56 · expo-router · expo-sqlite (10 tables,
-`PRAGMA user_version` 6, forward-only migrations) · AsyncStorage (aisle-walking order,
+`PRAGMA user_version` 7, v8 proposed, forward-only migrations) · AsyncStorage (aisle-walking order,
 backup folder) · Jest + @testing-library/react-native.
 
 ## Bounded contexts
@@ -23,7 +24,10 @@ backup folder) · Jest + @testing-library/react-native.
 ## Domain experts
 - **Home cook** — speaks for *Recipes, Planning* · the person batch-cooking on a Sunday
   - vocabulary & rules: serves, batch, prep/cook minutes, method steps. Ingredient names
-    carry prep instructions — *cubed*, *shredded*, *reserve ~400g for wraps*. A recipe's
+    are the ingredient as you'd recognise it, with no prep: *spring onion*, not *spring
+    onions, sliced*. Prep (*cube*, *shred*) and allocation (*reserve ~400g for wraps*)
+    are method steps, gathered into a first **Prep** step. (Changed 2026-12-16; recipes
+    captured before then still carry prep in their names.) A recipe's
     ingredients are sized for its `servings`. **Re-dividing** a pot changes per-serve
     macros and leaves ingredients alone; **scaling** for a batch changes ingredients and
     leaves per-serve macros alone. Same word, opposite behaviour.
@@ -48,7 +52,15 @@ Planning — the self-built plans spec
 (`docs/superpowers/specs/2026-07-27-self-built-plans-design.md`).
 
 ## Ubiquitous language
-Not yet written. Run `/ddd-council language <context>` to produce
+- **Generic name** — `item_name` on a product and on a recipe ingredient: the plain
+  thing you buy (*chicken breast*, *spring onion*). Shopping lines merge on it. Catalog
+  owns the comparison rule (`normaliseItemName`, via `ItemKey`). Resolved as: the linked
+  product's `item_name`, else the ingredient's own `item_name`, else the ingredient's
+  raw name.
+- **`purchase_history.item_name`** is *not* a generic name: it is the shopping line's
+  name at the moment of purchase (Purchasing). Same column name, different concept.
+
+Full glossary not yet written. Run `/ddd-council language <context>` to produce
 `docs/ubiquitous-language.md`.
 
 ## Detector
