@@ -52,25 +52,32 @@ export function useImportRecipes(onSuccess?: () => void) {
       result = await upsertRecipes(db, rows);
       await db.runAsync('COMMIT');
     } catch {
-      await db.runAsync('ROLLBACK');
+      try { await db.runAsync('ROLLBACK'); } catch { /* nothing left to undo */ }
       setStatus({ type: 'error', message: 'Database error — please try again' });
       return;
     }
 
+    // The data is committed: nothing below may stop the result being reported.
     // The plan list is derived from recipe ingredients, so changed ones in the plan need re-deriving.
-    if (result.updated.length > 0) {
-      const inPlan = await db.getFirstAsync(
-        `SELECT 1 FROM plan_recipes pr JOIN weekly_plans wp ON wp.id = pr.plan_id
-          WHERE wp.is_active = 1 AND pr.recipe_id IN (${result.updated.map(() => '?').join(',')})
-          LIMIT 1`,
-        result.updated,
-      );
-      if (inPlan) await reDeriveActivePlan(db);
+    try {
+      if (result.updated.length > 0) {
+        const inPlan = await db.getFirstAsync(
+          `SELECT 1 FROM plan_recipes pr JOIN weekly_plans wp ON wp.id = pr.plan_id
+            WHERE wp.is_active = 1 AND pr.recipe_id IN (${result.updated.map(() => '?').join(',')})
+            LIMIT 1`,
+          result.updated,
+        );
+        if (inPlan) await reDeriveActivePlan(db);
+      }
+    } catch (e) {
+      console.warn('Re-deriving the active plan after recipe import failed', e);
     }
     bumpPlanVersion();
 
     const imageRequests = incoming.flatMap((r) =>
-      r.image_url?.trim() ? [{ recipeId: r.id, imageUrl: r.image_url.trim() }] : [],
+      typeof r.image_url === 'string' && r.image_url.trim()
+        ? [{ recipeId: r.id, imageUrl: r.image_url.trim() }]
+        : [],
     );
     fetchRecipeImagesLater(imageRequests);
 

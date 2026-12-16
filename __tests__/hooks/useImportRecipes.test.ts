@@ -64,6 +64,21 @@ describe('useImportRecipes', () => {
     expect(reDeriveActivePlan).toHaveBeenCalledWith(mockDb);
   });
 
+  it('still reports success and bumps when re-deriving throws', async () => {
+    (readPickedJson as jest.Mock).mockResolvedValue(file('a', 'b', 'c'));
+    mockDb.getFirstAsync.mockResolvedValue({ x: 1 });
+    (reDeriveActivePlan as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const onSuccess = jest.fn();
+    const { result } = renderHook(() => useImportRecipes(onSuccess));
+    await act(async () => { await result.current.importRecipes(); });
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    expect(mockBump).toHaveBeenCalledTimes(1);
+    expect(onSuccess).toHaveBeenCalled();
+    expect(result.current.status).toEqual({ type: 'success', message: 'Added 1 recipe, updated 2.' });
+  });
+
   it('does not re-derive when no updated recipe is in the active plan', async () => {
     (readPickedJson as jest.Mock).mockResolvedValue(file('a', 'b', 'c'));
     await run();
@@ -94,6 +109,17 @@ describe('useImportRecipes', () => {
     const result = await run();
     expect(sqls()).toEqual(['BEGIN', 'ROLLBACK']);
     expect(mockBump).not.toHaveBeenCalled();
+    expect(result.current.status).toEqual({ type: 'error', message: 'Database error — please try again' });
+  });
+
+  it('still reports the database error when ROLLBACK itself fails', async () => {
+    (readPickedJson as jest.Mock).mockResolvedValue(file('a'));
+    (upsertRecipes as jest.Mock).mockRejectedValue(new Error('disk'));
+    mockDb.runAsync.mockImplementation(async (sql: string) => {
+      if (sql === 'ROLLBACK') throw new Error('no transaction');
+    });
+    const result = await run();
+    mockDb.runAsync.mockReset();
     expect(result.current.status).toEqual({ type: 'error', message: 'Database error — please try again' });
   });
 

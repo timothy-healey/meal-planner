@@ -34,6 +34,7 @@ function recipeProblem(r: Record<string, unknown>): string | null {
       return `completeness must be one of ${COMPLETENESS.join(', ')}`;
     }
   }
+  if (r.image_url !== undefined && typeof r.image_url !== 'string') return 'image_url must be text';
   return null;
 }
 

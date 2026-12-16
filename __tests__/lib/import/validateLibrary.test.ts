@@ -50,6 +50,7 @@ describe('validateRecipeLibrary', () => {
     ['cook NaN', { cook_minutes: NaN }, 'Recipe "beef_stew": cook_minutes must be a number'],
     ['ingredients not array', { ingredients: 'beef' }, 'Recipe "beef_stew": ingredients must be a list'],
     ['ingredient no item', { ingredients: [{ amount: { kind: 'note', text: 'x' } }] }, 'Recipe "beef_stew": ingredients[0].item is required'],
+    ['non-string image_url', { image_url: 5 }, 'Recipe "beef_stew": image_url must be text'],
     ['bad completeness', { completeness: 'great' }, 'Recipe "beef_stew": completeness must be one of full, creator_site, method_filled, amounts_missing, amounts_estimated, incomplete'],
   ])('rejects a recipe with %s', (_n, over, expected) => {
     expect(msg(lib([recipe(over)]))).toBe(expected);
