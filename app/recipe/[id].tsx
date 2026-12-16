@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
+import * as ImagePicker from 'expo-image-picker';
 import { GreenHeader } from '../../components/ui/GreenHeader';
 import { AppText } from '../../components/ui/AppText';
 import { CategoryHeader } from '../../components/ui/CategoryHeader';
@@ -12,6 +13,7 @@ import { IngredientSheet } from '../../components/IngredientSheet';
 import { AddIngredientRow } from '../../components/AddIngredientRow';
 import { RecipeNotesSheet } from '../../components/RecipeNotesSheet';
 import { ServesSheet } from '../../components/ServesSheet';
+import { RecipeThumb } from '../../components/RecipeThumb';
 import { useRecipes } from '../../hooks/useRecipes';
 import { useProducts } from '../../hooks/useProducts';
 import { useRecipeIngredients } from '../../hooks/useRecipeIngredients';
@@ -28,7 +30,7 @@ import type { Ingredient } from '../../meal_plan.types';
 
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { recipes, updateNotes, updateServings } = useRecipes();
+  const { recipes, updateNotes, updateServings, setImage, removeImage } = useRecipes();
   const recipe = recipes.find((r) => r.id === id) ?? null;
   const { upsert, getNutritionForIngredients } = useProducts();
   const { updateIngredient, addIngredient, deleteIngredient } = useRecipeIngredients();
@@ -117,6 +119,42 @@ export default function RecipeDetailScreen() {
     setServesSheetVisible(false);
   }
 
+  async function pickImage(source: 'library' | 'camera') {
+    if (!recipe) return;
+    const permission = source === 'library'
+      ? await ImagePicker.requestMediaLibraryPermissionsAsync()
+      : await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        source === 'library'
+          ? 'Allow photo access in Settings to add a picture.'
+          : 'Allow camera access in Settings to add a picture.',
+      );
+      return;
+    }
+    const options: ImagePicker.ImagePickerOptions = {
+      mediaTypes: 'images', allowsEditing: true, aspect: [1, 1],
+    };
+    const result = source === 'library'
+      ? await ImagePicker.launchImageLibraryAsync(options)
+      : await ImagePicker.launchCameraAsync(options);
+    if (result.canceled || !result.assets[0]) return;
+    await setImage(recipe.id, result.assets[0].uri);
+  }
+
+  function openPhotoMenu() {
+    if (!recipe) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert('Recipe photo', undefined, [
+      { text: 'Choose photo', onPress: () => { pickImage('library'); } },
+      { text: 'Take photo', onPress: () => { pickImage('camera'); } },
+      ...(recipe.image_file
+        ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => { removeImage(recipe.id); } }]
+        : []),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  }
+
   const handleCopy = async () => {
     const macroStr = rollup
       ? `Serves ${recipe.servings} | ${prefix}${Math.round(rollup.perServe.cal)} kcal | P ${prefix}${Math.round(rollup.perServe.protein_g)}g | C ${prefix}${Math.round(rollup.perServe.carbs_g)}g | F ${prefix}${Math.round(rollup.perServe.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
@@ -173,6 +211,15 @@ export default function RecipeDetailScreen() {
               </AppText>
             </TouchableOpacity>
           </View>
+          <TouchableOpacity
+            onPress={openPhotoMenu}
+            style={styles.photoBtn}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={recipe.image_file ? 'Change photo' : 'Add photo'}
+          >
+            <RecipeThumb imageFile={recipe.image_file} size={160} />
+          </TouchableOpacity>
           <AppText weight="extrabold" color="onGreen" size="2xl" numberOfLines={2}>
             {recipe.title}
           </AppText>
@@ -359,6 +406,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  photoBtn: { alignSelf: 'flex-start' },
   sourceLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   notesBody: {
     padding: spacing[4],

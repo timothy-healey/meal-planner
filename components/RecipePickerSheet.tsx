@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, View, Pressable, ScrollView, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from './ui/AppText';
+import { RecipeThumb } from './RecipeThumb';
 import { CategoryHeader } from './ui/CategoryHeader';
 import { searchRecipes } from '../lib/recipes/search';
 import { completenessLabel } from '../lib/recipes/completeness';
@@ -15,7 +16,6 @@ export interface PickableRecipe {
   servings: number;
   ingredients: { item: string; item_name?: string }[];
   completeness: RecipeCompleteness | null;
-  /** Not rendered yet. */
   image_file: string | null;
 }
 
@@ -84,6 +84,7 @@ export function RecipePickerSheet({
           inPlan ? `${r.title}, already in plan` : `${r.title}, ${serves.toLowerCase()}`
         }
       >
+        <RecipeThumb imageFile={r.image_file} size={40} />
         <View style={styles.rowText}>
           <AppText weight="semibold" size="md" color="textPrimary">{r.title}</AppText>
           {inPlan ? (
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: 44, paddingVertical: spacing[2],
   },
-  rowText: { flex: 1, paddingRight: spacing[2] },
+  rowText: { flex: 1, paddingHorizontal: spacing[3] },
   rowInPlan: { opacity: 0.45 },
   searchWrap: {
     flexDirection: 'row', alignItems: 'center',

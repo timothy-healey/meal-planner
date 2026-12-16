@@ -36,6 +36,7 @@ export function SelfBuiltPlanView({ planId }: Props) {
         title: recipe?.title ?? 'Deleted recipe',
         recipeServings: recipe?.servings ?? null,
         targetServes: pr.target_serves,
+        imageFile: recipe?.image_file ?? null,
       };
     });
   }, [rows, recipes]);

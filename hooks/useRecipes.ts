@@ -4,6 +4,7 @@ import type { RecipeRow, RecipeCompleteness, RecipeImageSource } from '../types/
 import type { Ingredient } from '../meal_plan.types';
 import { parseAmountString } from '../lib/amount';
 import { reDeriveActivePlan } from '../lib/plan/reDeriveActivePlan';
+import { storeRecipeImage, deleteRecipeImage } from '../lib/recipes/images';
 
 export interface Recipe {
   id: string;
@@ -96,5 +97,35 @@ export function useRecipes() {
     bumpPlanVersion();
   }
 
-  return { recipes, loading, getById, updateNotes, updateServings };
+  // The user's own picture wins over any imported one, so it is marked 'user'.
+  async function setImage(recipeId: string, sourceUri: string): Promise<void> {
+    const old = await db.getFirstAsync<{ image_file: string | null }>(
+      'SELECT image_file FROM recipes WHERE id = ?', [recipeId]);
+    const stored = await storeRecipeImage(sourceUri, recipeId);
+    try {
+      await db.runAsync(
+        `UPDATE recipes SET image_file = ?, image_source = 'user' WHERE id = ?`,
+        [stored, recipeId],
+      );
+    } catch (e) {
+      await deleteRecipeImage(stored).catch(() => {});
+      throw e;
+    }
+    await deleteRecipeImage(old?.image_file ?? null).catch(() => {});
+    bumpPlanVersion();
+  }
+
+  // Also forgets image_url, so importing the same URL again downloads the picture again.
+  async function removeImage(recipeId: string): Promise<void> {
+    const old = await db.getFirstAsync<{ image_file: string | null }>(
+      'SELECT image_file FROM recipes WHERE id = ?', [recipeId]);
+    await db.runAsync(
+      'UPDATE recipes SET image_file = NULL, image_source = NULL, image_url = NULL WHERE id = ?',
+      [recipeId],
+    );
+    await deleteRecipeImage(old?.image_file ?? null).catch(() => {});
+    bumpPlanVersion();
+  }
+
+  return { recipes, loading, getById, updateNotes, updateServings, setImage, removeImage };
 }
