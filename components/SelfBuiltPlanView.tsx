@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,9 @@ import { RecipePickerSheet, type PickableRecipe } from './RecipePickerSheet';
 import { usePlanRecipes } from '../hooks/usePlanRecipes';
 import { useBuildPlan } from '../hooks/useBuildPlan';
 import { useRecipes } from '../hooks/useRecipes';
+import { useProducts } from '../hooks/useProducts';
+import { planItemKeys, sharedItems, type SharedItems } from '../lib/plan/overlap';
+import type { ProductItemName } from '../lib/catalog/itemKey';
 import { useShoppingItems } from '../hooks/useShoppingItems';
 import { colors, radius, spacing } from '../constants/tokens';
 
@@ -25,6 +28,24 @@ export function SelfBuiltPlanView({ planId }: Props) {
   const { items } = useShoppingItems(planId);
   const [pickerVisible, setPickerVisible] = useState(false);
   const { buildPlan } = useBuildPlan();
+  const { getAll } = useProducts();
+
+  // Products load once per mount. If that fails the hint just degrades:
+  // every ingredient falls back to its own name.
+  const [productNames, setProductNames] = useState<Map<string, string>>(() => new Map());
+  useEffect(() => {
+    let cancelled = false;
+    getAll()
+      .then((all) => {
+        if (!cancelled) setProductNames(new Map(all.map((p) => [p.id, p.item_name])));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [getAll]);
+  const productItemName = useMemo<ProductItemName>(
+    () => (id) => productNames.get(id) ?? null,
+    [productNames],
+  );
 
   const entries = useMemo<PlanRecipeEntryView[]>(() => {
     const byId = new Map(recipes.map((r) => [r.id, r]));
@@ -50,6 +71,19 @@ export function SelfBuiltPlanView({ planId }: Props) {
     })),
     [recipes],
   );
+
+  const shared = useMemo<Record<string, SharedItems>>(() => {
+    const byId = new Map(recipes.map((r) => [r.id, r]));
+    const inPlan = rows.flatMap((pr) => {
+      const r = byId.get(pr.recipe_id);
+      return r ? [r] : [];
+    });
+    if (inPlan.length === 0) return {};
+    const planKeys = planItemKeys(inPlan, productItemName);
+    const out: Record<string, SharedItems> = {};
+    for (const r of recipes) out[r.id] = sharedItems(r, planKeys, productItemName);
+    return out;
+  }, [rows, recipes, productItemName]);
 
   return (
     <View style={styles.container}>
@@ -95,6 +129,7 @@ export function SelfBuiltPlanView({ planId }: Props) {
         visible={pickerVisible}
         recipes={pickable}
         alreadyInPlan={rows.map((r) => r.recipe_id)}
+        shared={shared}
         onAdd={async (picks) => {
           await addRecipes(picks);
           setPickerVisible(false);

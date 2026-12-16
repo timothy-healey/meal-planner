@@ -7,6 +7,8 @@ import { CategoryHeader } from './ui/CategoryHeader';
 import { searchRecipes } from '../lib/recipes/search';
 import { completenessLabel } from '../lib/recipes/completeness';
 import type { RecipeCompleteness } from '../types/db';
+import type { Ingredient } from '../meal_plan.types';
+import type { SharedItems } from '../lib/plan/overlap';
 import { colors, font, radius, spacing } from '../constants/tokens';
 
 export interface PickableRecipe {
@@ -14,7 +16,7 @@ export interface PickableRecipe {
   title: string;
   meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   servings: number;
-  ingredients: { item: string; item_name?: string }[];
+  ingredients: Ingredient[];
   completeness: RecipeCompleteness | null;
   image_file: string | null;
 }
@@ -23,14 +25,19 @@ interface Props {
   visible: boolean;
   recipes: PickableRecipe[];
   alreadyInPlan: string[];
+  /** Items each recipe shares with the plan, by recipe id. Empty when the plan is. */
+  shared: Record<string, SharedItems>;
   onAdd: (picks: { recipeId: string; targetServes: number }[]) => void;
   onClose: () => void;
 }
 
 const MEAL_ORDER = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const SHARED_SECTION_MAX = 5;
+const SHARED_SECTION_MIN = 2;
+const SHARED_NAMES_SHOWN = 3;
 
 export function RecipePickerSheet({
-  visible, recipes, alreadyInPlan, onAdd, onClose,
+  visible, recipes, alreadyInPlan, shared, onAdd, onClose,
 }: Props) {
   const [query, setQuery] = useState('');
   // Recipe ids in tap order; held here so it survives searching and clearing.
@@ -49,6 +56,14 @@ export function RecipePickerSheet({
     .map((meal) => ({ meal, items: results.filter((r) => r.meal_type === meal) }))
     .filter((g) => g.items.length > 0);
 
+  const sharesSection = useMemo(
+    () => recipes
+      .filter((r) => !alreadyInPlan.includes(r.id) && (shared[r.id]?.count ?? 0) >= SHARED_SECTION_MIN)
+      .sort((a, b) => shared[b.id].count - shared[a.id].count || a.title.localeCompare(b.title))
+      .slice(0, SHARED_SECTION_MAX),
+    [recipes, alreadyInPlan, shared],
+  );
+
   const toggle = (id: string) =>
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
@@ -66,14 +81,20 @@ export function RecipePickerSheet({
     );
   };
 
-  const renderRow = (r: PickableRecipe) => {
+  const renderRow = (r: PickableRecipe, keyPrefix = '') => {
     const inPlan = alreadyInPlan.includes(r.id);
     const isSelected = selected.includes(r.id);
     const caveat = completenessLabel(r.completeness);
-    const serves = caveat ? `Serves ${r.servings} · ${caveat}` : `Serves ${r.servings}`;
+    const sh = shared[r.id];
+    let serves = caveat ? `Serves ${r.servings} · ${caveat}` : `Serves ${r.servings}`;
+    if (sh && sh.count >= 1) {
+      const names = sh.count >= SHARED_SECTION_MIN && sh.names.length > 0
+        ? ` · ${sh.names.slice(0, SHARED_NAMES_SHOWN).join(', ')}` : '';
+      serves += ` · Shares ${sh.count}${names}`;
+    }
     return (
       <TouchableOpacity
-        key={r.id}
+        key={keyPrefix + r.id}
         style={[styles.row, inPlan && styles.rowInPlan]}
         disabled={inPlan}
         onPress={() => toggle(r.id)}
@@ -163,14 +184,22 @@ export function RecipePickerSheet({
                     {`No recipes match "${query.trim()}"`}
                   </AppText>
                 ) : searching ? (
-                  results.map(renderRow)
+                  results.map((r) => renderRow(r))
                 ) : (
-                  grouped.map(({ meal, items }) => (
-                    <View key={meal}>
-                      <CategoryHeader label={meal} isOneoff={false} />
-                      {items.map(renderRow)}
-                    </View>
-                  ))
+                  <>
+                    {sharesSection.length > 0 && (
+                      <View>
+                        <CategoryHeader label="Shares items with your plan" isOneoff={false} />
+                        {sharesSection.map((r) => renderRow(r, 'shared-'))}
+                      </View>
+                    )}
+                    {grouped.map(({ meal, items }) => (
+                      <View key={meal}>
+                        <CategoryHeader label={meal} isOneoff={false} />
+                        {items.map((r) => renderRow(r))}
+                      </View>
+                    ))}
+                  </>
                 )}
                 <View style={{ height: spacing[4] }} />
               </ScrollView>

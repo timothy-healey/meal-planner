@@ -19,6 +19,7 @@ function renderSheet(props: Partial<React.ComponentProps<typeof RecipePickerShee
       visible
       recipes={RECIPES}
       alreadyInPlan={[]}
+      shared={{}}
       onAdd={jest.fn()}
       onClose={jest.fn()}
       {...props}
@@ -111,7 +112,7 @@ describe('RecipePickerSheet', () => {
     fireEvent.press(getByLabelText('Close'));
     expect(onClose).toHaveBeenCalled();
     expect(onAdd).not.toHaveBeenCalled();
-    const props = { recipes: RECIPES, alreadyInPlan: [], onAdd, onClose };
+    const props = { recipes: RECIPES, alreadyInPlan: [], shared: {}, onAdd, onClose };
     rerender(<RecipePickerSheet visible={false} {...props} />);
     rerender(<RecipePickerSheet visible {...props} />);
     expect(getByLabelText('Add recipes')).toBeTruthy();
@@ -126,5 +127,61 @@ describe('RecipePickerSheet', () => {
   it('shows an empty state when the library is empty', () => {
     const { getByText } = renderSheet({ recipes: [] });
     expect(getByText(/No recipes yet/i)).toBeTruthy();
+  });
+
+  describe('shares-items hint', () => {
+    const many = [
+      rec('a', 'Alpha', 'dinner', 2), rec('b', 'Bravo', 'lunch', 2), rec('c', 'Charlie', 'lunch', 2),
+      rec('d', 'Delta', 'dinner', 2), rec('e', 'Echo', 'dinner', 2), rec('f', 'Foxtrot', 'dinner', 2),
+      rec('g', 'Golf', 'dinner', 2),
+    ];
+    const shared = {
+      a: { count: 3, names: ['spinach', 'cottage cheese', 'egg', 'rice'] },
+      b: { count: 2, names: ['egg', 'rice'] },
+      c: { count: 2, names: ['egg', 'oats'] },
+      d: { count: 4, names: ['a', 'b', 'c', 'd'] },
+      e: { count: 2, names: ['x', 'y'] },
+      f: { count: 2, names: ['p', 'q'] },
+      g: { count: 1, names: ['kale'] },
+    };
+
+    it('lists at most 5 recipes with 2+ shared, highest first, ties by title', () => {
+      const { getByText, getAllByText } = renderSheet({ recipes: many, shared });
+      expect(getByText('SHARES ITEMS WITH YOUR PLAN')).toBeTruthy();
+      // Delta(4), Alpha(3), then ties Bravo, Charlie, Echo; Foxtrot cut.
+      expect(getAllByText('Delta')).toHaveLength(2);
+      expect(getAllByText('Alpha')).toHaveLength(2);
+      expect(getAllByText('Echo')).toHaveLength(2);
+      expect(getAllByText('Foxtrot')).toHaveLength(1);
+      expect(getAllByText('Golf')).toHaveLength(1);
+    });
+
+    it('shows count and first three names on a row', () => {
+      const { getAllByText } = renderSheet({ recipes: many, shared });
+      expect(getAllByText('Serves 2 · Shares 3 · spinach, cottage cheese, egg').length).toBeGreaterThan(0);
+    });
+
+    it('shows a bare count elsewhere when only 1 is shared', () => {
+      const { getByText } = renderSheet({ recipes: many, shared });
+      expect(getByText('Serves 2 · Shares 1')).toBeTruthy();
+    });
+
+    it('omits the section when shared is empty', () => {
+      const { queryByText } = renderSheet({ recipes: many, shared: {} });
+      expect(queryByText('SHARES ITEMS WITH YOUR PLAN')).toBeNull();
+    });
+
+    it('hides the section while searching', () => {
+      const { getByLabelText, queryByText } = renderSheet({ recipes: many, shared });
+      fireEvent.changeText(getByLabelText('Search recipes or ingredients'), 'alpha');
+      expect(queryByText('SHARES ITEMS WITH YOUR PLAN')).toBeNull();
+    });
+
+    it('selecting a recipe does not change the counts', () => {
+      const { getAllByText, getByText } = renderSheet({ recipes: many, shared });
+      fireEvent.press(getAllByText('Alpha')[0]);
+      expect(getByText('Add 1 recipe')).toBeTruthy();
+      expect(getAllByText('Serves 2 · Shares 3 · spinach, cottage cheese, egg')).toHaveLength(2);
+    });
   });
 });
