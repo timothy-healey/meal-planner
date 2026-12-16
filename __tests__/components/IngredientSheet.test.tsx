@@ -149,7 +149,7 @@ describe('IngredientSheet', () => {
     );
     fireEvent.press(getByText('Done'));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      ingredient: { item: 'Honey', amount: { kind: 'measured', value: 70, unit: 'g' } },
+      ingredient: { item: 'Honey', item_name: 'oat milk', amount: { kind: 'measured', value: 70, unit: 'g' } },
       nutrition: expect.objectContaining({ brand: 'Vitasoy', product_name: 'Oat Milk Barista' }),
     }));
   });
@@ -392,5 +392,64 @@ describe('IngredientSheet × autofill flow', () => {
         product_name: 'Oat Milk Barista',
       }),
     }));
+  });
+});
+
+describe('IngredientSheet generic name', () => {
+  const base = { visible: true, onClose: jest.fn() };
+  const SPRING: Ingredient = {
+    item: 'Spring onions', item_name: 'spring onion',
+    amount: { kind: 'measured', value: 20, unit: 'g' },
+  };
+
+  it('shows the linked product item_name, else the ingredient item_name, else empty', () => {
+    const a = render(<IngredientSheet {...base} mode="edit" initialIngredient={SPRING} existingEntry={EXISTING} onSave={jest.fn()} />);
+    expect(a.getByLabelText('Generic name').props.value).toBe('oat milk');
+    a.unmount();
+    const b = render(<IngredientSheet {...base} mode="edit" initialIngredient={SPRING} existingEntry={null} onSave={jest.fn()} />);
+    expect(b.getByLabelText('Generic name').props.value).toBe('spring onion');
+    b.unmount();
+    const c = render(<IngredientSheet {...base} mode="edit" initialIngredient={ING} existingEntry={null} onSave={jest.fn()} />);
+    expect(c.getByLabelText('Generic name').props.value).toBe('');
+    expect(c.getByText("What you'd buy, e.g. spring onion")).toBeTruthy();
+  });
+
+  it('keeps item_name when saved untouched', () => {
+    const onSave = jest.fn();
+    const { getByText } = render(<IngredientSheet {...base} mode="edit" initialIngredient={SPRING} existingEntry={null} onSave={onSave} />);
+    fireEvent.press(getByText('Done'));
+    expect(onSave.mock.calls[0][0].ingredient.item_name).toBe('spring onion');
+  });
+
+  it('trims what was typed and does not lowercase it', () => {
+    const onSave = jest.fn();
+    const { getByText, getByLabelText } = render(<IngredientSheet {...base} mode="edit" initialIngredient={SPRING} existingEntry={null} onSave={onSave} />);
+    fireEvent.changeText(getByLabelText('Generic name'), '  Spring Onion ');
+    fireEvent.press(getByText('Done'));
+    expect(onSave.mock.calls[0][0].ingredient.item_name).toBe('Spring Onion');
+  });
+
+  it('saves without an item_name key when the field is blank', () => {
+    const onSave = jest.fn();
+    const { getByText, getByLabelText } = render(<IngredientSheet {...base} mode="edit" initialIngredient={SPRING} existingEntry={null} onSave={onSave} />);
+    fireEvent.changeText(getByLabelText('Generic name'), '   ');
+    fireEvent.press(getByText('Done'));
+    expect(onSave.mock.calls[0][0].ingredient).not.toHaveProperty('item_name');
+  });
+
+  it('names a created product by the generic name, else the lowercased ingredient name', () => {
+    const run = (generic: string) => {
+      const onSave = jest.fn();
+      const { getByText, getByLabelText, getByPlaceholderText, unmount } = render(
+        <IngredientSheet {...base} mode="add" initialIngredient={{ item: 'Chicken Thighs', amount: { kind: 'measured', value: 500, unit: 'g' } }} existingEntry={null} onSave={onSave} />,
+      );
+      fireEvent.changeText(getByLabelText('Generic name'), generic);
+      fireEvent.changeText(getByPlaceholderText('e.g. Oat Milk Barista'), 'Thigh Fillets');
+      fireEvent.press(getByText('Done'));
+      unmount();
+      return onSave.mock.calls[0][0].nutrition.item_name;
+    };
+    expect(run('Chicken Thigh')).toBe('chicken thigh');
+    expect(run('')).toBe('chicken thighs');
   });
 });
