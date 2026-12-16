@@ -45,6 +45,10 @@
             "pattern": "^[a-z][a-z0-9_]*$",
             "description": "Stable lowercase snake_case id. Reuse the same id for the same dish; a new dish gets a new id."
           },
+          "image_slug": {
+            "type": "string",
+            "description": "Ignored by the app; allowed so meal-plan recipes can be pasted in unchanged."
+          },
           "title": {
             "type": "string"
           },
