@@ -20,7 +20,7 @@ interface Props {
 
 export function SelfBuiltPlanView({ planId }: Props) {
   const insets = useSafeAreaInsets();
-  const { rows, addRecipe, setServes, removeRecipe } = usePlanRecipes(planId);
+  const { rows, addRecipes, setServes, removeRecipe } = usePlanRecipes(planId);
   const { recipes } = useRecipes();
   const { items } = useShoppingItems(planId);
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -45,6 +45,7 @@ export function SelfBuiltPlanView({ planId }: Props) {
   const pickable = useMemo<PickableRecipe[]>(
     () => recipes.map((r) => ({
       id: r.id, title: r.title, meal_type: r.meal_type, servings: r.servings,
+      ingredients: r.ingredients, completeness: r.completeness, image_file: r.image_file,
     })),
     [recipes],
   );
@@ -93,8 +94,8 @@ export function SelfBuiltPlanView({ planId }: Props) {
         visible={pickerVisible}
         recipes={pickable}
         alreadyInPlan={rows.map((r) => r.recipe_id)}
-        onPick={(recipeId, defaultServes) => {
-          addRecipe(recipeId, defaultServes);
+        onAdd={async (picks) => {
+          await addRecipes(picks);
           setPickerVisible(false);
         }}
         onClose={() => setPickerVisible(false)}
