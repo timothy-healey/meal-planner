@@ -64,7 +64,10 @@ type Outcome = 'saved' | 'failed' | 'skipped';
 async function fetchOne(db: SQLiteDatabase, { recipeId, imageUrl }: ImageRequest): Promise<Outcome> {
   const row = await db.getFirstAsync<StoredImage>(
     'SELECT image_file, image_source, image_url FROM recipes WHERE id = ?', [recipeId]);
-  if (!row || row.image_source === 'user' || row.image_url === imageUrl) return 'skipped';
+  if (!row || row.image_source === 'user') return 'skipped';
+  // Same URL and the file is here: nothing to do. Same URL but no file (a backup restored on a
+  // new phone) is downloaded again.
+  if (row.image_url === imageUrl && recipeImageUri(row.image_file) !== null) return 'skipped';
 
   // Download into the cache first: a cut-off or rejected download never reaches the image directory.
   const temp = new File(Paths.cache, `recipe-image-${safeName(recipeId)}-${Date.now()}`);
@@ -95,7 +98,8 @@ async function fetchOne(db: SQLiteDatabase, { recipeId, imageUrl }: ImageRequest
 
 /**
  * Downloads each recipe's picture, at most 2 at a time, and keeps a resized copy.
- * Skips recipes whose picture the user chose, and those whose URL hasn't changed. Never throws per request.
+ * Skips recipes whose picture the user chose, and those whose URL hasn't changed and whose file is present.
+ * Never throws per request.
  */
 export async function fetchRecipeImages(
   db: SQLiteDatabase,

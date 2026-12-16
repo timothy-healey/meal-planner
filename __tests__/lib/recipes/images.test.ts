@@ -123,8 +123,26 @@ describe('fetchRecipeImages', () => {
     expect(result).toEqual({ saved: 0, failed: 0 });
   });
 
-  it('skips a recipe whose stored URL is unchanged', async () => {
+  it('skips a recipe whose stored URL is unchanged and whose file is present', async () => {
     rows.set('r1', { image_file: 'r1-1.jpg', image_source: 'imported', image_url: 'https://x/a.jpg' });
+    mockFs.set(`${IMAGE_DIR}/r1-1.jpg`, new Uint8Array([0]));
+    const result = await run([{ recipeId: 'r1', imageUrl: 'https://x/a.jpg' }]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result).toEqual({ saved: 0, failed: 0 });
+  });
+
+  it('re-downloads an unchanged URL whose file is missing (a backup restored on a new phone)', async () => {
+    rows.set('r1', { image_file: 'r1-1.jpg', image_source: 'imported', image_url: 'https://x/a.jpg' });
+    const result = await run([{ recipeId: 'r1', imageUrl: 'https://x/a.jpg' }]);
+    expect(fetch).toHaveBeenCalledWith('https://x/a.jpg');
+    expect(result).toEqual({ saved: 1, failed: 0 });
+    const [, params] = db.runAsync.mock.calls[0] as unknown as [string, unknown[]];
+    expect(params).toEqual([expect.stringMatching(/^r1-\d+\.jpg$/), 'https://x/a.jpg', 'r1']);
+    expect(imageFiles()).toEqual([`${IMAGE_DIR}/${params[0]}`]);
+  });
+
+  it('skips a user picture even when its file is missing', async () => {
+    rows.set('r1', { image_file: 'mine.jpg', image_source: 'user', image_url: null });
     const result = await run([{ recipeId: 'r1', imageUrl: 'https://x/a.jpg' }]);
     expect(fetch).not.toHaveBeenCalled();
     expect(result).toEqual({ saved: 0, failed: 0 });
