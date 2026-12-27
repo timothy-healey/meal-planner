@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useDb } from '../providers/DatabaseProvider';
+import { useDb, usePlanVersion } from '../providers/DatabaseProvider';
 import { generateId } from '../lib/uuid';
 import { nextOrders } from '../lib/shopping/ordering';
 import { ItemKey } from '../lib/catalog/itemKey';
@@ -12,6 +12,7 @@ export interface ShoppingItem extends ShoppingItemRow {
 
 export function useShoppingItems(planId: string | null) {
   const db = useDb();
+  const { planVersion } = usePlanVersion();
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -25,7 +26,8 @@ export function useShoppingItems(planId: string | null) {
     setLoading(false);
   }, [planId, db]);
 
-  useEffect(() => { load(); }, [load]);
+  // planVersion: adding, resizing or deleting a recipe rewrites the list from outside this hook.
+  useEffect(() => { load(); }, [load, planVersion]);
 
   const toggleItem = useCallback(async (itemId: string) => {
     const item = items.find((i) => i.id === itemId);
