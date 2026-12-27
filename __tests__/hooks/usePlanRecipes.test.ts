@@ -12,9 +12,10 @@ const mockDb = {
   runAsync: jest.fn().mockResolvedValue(undefined),
 };
 const mockBump = jest.fn();
+const mockVersion = { current: 0 };
 jest.mock('../../providers/DatabaseProvider', () => ({
   useDb: () => mockDb,
-  usePlanVersion: () => ({ planVersion: 0, bumpPlanVersion: mockBump }),
+  usePlanVersion: () => ({ planVersion: mockVersion.current, bumpPlanVersion: mockBump }),
 }));
 
 async function mounted(planId: string | null = 'p1') {
@@ -60,6 +61,19 @@ describe('usePlanRecipes', () => {
     await act(async () => { await result.current.removeRecipe('r1'); });
     expect(mockDb.runAsync).toHaveBeenCalledWith(
       'DELETE FROM plan_recipes WHERE plan_id = ? AND recipe_id = ?', ['p1', 'r1']);
+  });
+
+  it('reloads when the plan changes elsewhere, such as a recipe being deleted', async () => {
+    mockDb.getAllAsync.mockResolvedValue([
+      { id: 'pr1', plan_id: 'p1', recipe_id: 'r1', target_serves: 4, sort_order: 0 },
+    ]);
+    const { result, rerender } = renderHook(() => usePlanRecipes('p1'));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+
+    mockDb.getAllAsync.mockResolvedValue([]);
+    mockVersion.current++;
+    rerender({});
+    await waitFor(() => expect(result.current.rows).toHaveLength(0));
   });
 
   it('re-derives after every mutation', async () => {

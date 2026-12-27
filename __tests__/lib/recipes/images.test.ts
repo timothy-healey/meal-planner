@@ -154,6 +154,15 @@ describe('fetchRecipeImages', () => {
     expect(result).toEqual({ saved: 0, failed: 0 });
   });
 
+  it('keeps no file when the recipe was deleted while its picture downloaded', async () => {
+    rows.set('r1', { image_file: null, image_source: null, image_url: null });
+    db.runAsync.mockResolvedValueOnce({ changes: 0 });
+    const result = await run([{ recipeId: 'r1', imageUrl: 'https://x/a.jpg' }]);
+    expect(result).toEqual({ saved: 0, failed: 0 });
+    expect(imageFiles()).toEqual([]);
+    expect(cacheFiles()).toEqual([]);
+  });
+
   it('replaces the file when the URL changed, and deletes the old file and the temp download', async () => {
     rows.set('r1', { image_file: 'r1-1.jpg', image_source: 'imported', image_url: 'https://x/old.jpg' });
     mockFs.set(`${IMAGE_DIR}/r1-1.jpg`, new Uint8Array([0]));

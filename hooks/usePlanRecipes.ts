@@ -6,7 +6,7 @@ import { reDeriveActivePlan } from '../lib/plan/reDeriveActivePlan';
 
 export function usePlanRecipes(planId: string | null) {
   const db = useDb();
-  const { bumpPlanVersion } = usePlanVersion();
+  const { planVersion, bumpPlanVersion } = usePlanVersion();
   const [rows, setRows] = useState<PlanRecipeRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -19,7 +19,8 @@ export function usePlanRecipes(planId: string | null) {
     setLoading(false);
   }, [planId, db]);
 
-  useEffect(() => { load(); }, [load]);
+  // planVersion: a recipe deleted from its own page also leaves this plan.
+  useEffect(() => { load(); }, [load, planVersion]);
 
   /** Delegates — there is one derivation implementation, not two. */
   const derivePlanList = useCallback(async () => {

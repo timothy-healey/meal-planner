@@ -15,6 +15,8 @@ import { RecipeNotesSheet } from '../../components/RecipeNotesSheet';
 import { ServesSheet } from '../../components/ServesSheet';
 import { RecipeThumb } from '../../components/RecipeThumb';
 import { useRecipes } from '../../hooks/useRecipes';
+import { usePlan } from '../../hooks/usePlan';
+import { useInPlanRecipes } from '../../hooks/useInPlanRecipes';
 import { useProducts } from '../../hooks/useProducts';
 import { useRecipeIngredients } from '../../hooks/useRecipeIngredients';
 import { rollupMacros } from '../../lib/rollupMacros';
@@ -30,7 +32,9 @@ import type { Ingredient } from '../../meal_plan.types';
 
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { recipes, updateNotes, updateServings, setImage, removeImage } = useRecipes();
+  const { recipes, updateNotes, updateServings, setImage, removeImage, deleteRecipe } = useRecipes();
+  const { plan } = usePlan();
+  const inPlanIds = useInPlanRecipes(plan);
   const recipe = recipes.find((r) => r.id === id) ?? null;
   const { upsert, getNutritionForIngredients } = useProducts();
   const { updateIngredient, addIngredient, deleteIngredient } = useRecipeIngredients();
@@ -45,6 +49,7 @@ export default function RecipeDetailScreen() {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [notesSheetVisible, setNotesSheetVisible] = useState(false);
   const [servesSheetVisible, setServesSheetVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!recipe) { setLinks({}); return; }
@@ -52,9 +57,19 @@ export default function RecipeDetailScreen() {
   }, [recipe?.id, recipe?.ingredients, getNutritionForIngredients]);
 
   if (!recipe) {
+    // Just deleted: stay blank while the screen closes.
+    if (deleting) return <View style={styles.container} />;
     return (
       <View style={styles.notFound}>
         <AppText weight="semibold" color="textSecondary">Recipe not found.</AppText>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.textBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <AppText weight="bold" color="green" size="sm">Go back</AppText>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -166,6 +181,33 @@ export default function RecipeDetailScreen() {
       { text: 'Cancel', style: 'cancel' as const },
       // Android shows three buttons at most, so Cancel is dropped once there's a photo to remove.
     ], { cancelable: true });
+  }
+
+  function confirmDelete() {
+    if (!recipe) return;
+    const { id: recipeId, title } = recipe;
+    let planNote = '';
+    if (inPlanIds.has(recipeId)) {
+      planNote = plan?.row.source === 'self_built'
+        ? "It's in your current plan, so it will come out of the plan and the shopping list too. "
+        : "It's in your current plan. The schedule and shopping list will stay as they are. ";
+    }
+    Alert.alert(`Delete ${title}?`, `${planNote}This can't be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { handleDelete(recipeId); } },
+    ]);
+  }
+
+  async function handleDelete(recipeId: string) {
+    setDeleting(true);
+    try {
+      await deleteRecipe(recipeId);
+    } catch {
+      setDeleting(false);
+      Alert.alert("Couldn't delete that recipe.");
+      return;
+    }
+    router.back();
   }
 
   const handleCopy = async () => {
@@ -365,6 +407,16 @@ export default function RecipeDetailScreen() {
             </TouchableOpacity>
           </View>
         )}
+
+        <TouchableOpacity
+          onPress={confirmDelete}
+          disabled={deleting}
+          style={styles.textBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Delete recipe"
+        >
+          <AppText weight="semibold" size="md" color="terracotta">Delete recipe</AppText>
+        </TouchableOpacity>
       </ScrollView>
 
       <IngredientSheet
@@ -420,6 +472,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   photoBtn: { alignSelf: 'flex-start' },
+  textBtn: { alignSelf: 'center', minHeight: 44, paddingHorizontal: spacing[4], justifyContent: 'center' },
   sourceLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   notesBody: {
     padding: spacing[4],

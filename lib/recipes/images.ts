@@ -97,9 +97,14 @@ async function fetchOne(db: SQLiteDatabase, { recipeId, imageUrl }: ImageRequest
     temp.write(await response.bytes());
 
     stored = await storeRecipeImage(temp.uri, recipeId);
-    await db.runAsync(
+    const { changes } = await db.runAsync(
       `UPDATE recipes SET image_file = ?, image_source = 'imported', image_url = ? WHERE id = ?`,
       [stored, imageUrl, recipeId]);
+    if (changes === 0) {
+      // The recipe was deleted while its picture downloaded.
+      await deleteRecipeImage(stored).catch(() => {});
+      return 'skipped';
+    }
   } catch (e) {
     if (stored) await deleteRecipeImage(stored).catch(() => {});
     console.warn(`Couldn't download the picture for recipe ${recipeId}`, e);

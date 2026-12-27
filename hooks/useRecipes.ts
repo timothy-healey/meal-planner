@@ -127,5 +127,29 @@ export function useRecipes() {
     bumpPlanVersion();
   }
 
-  return { recipes, loading, getById, updateNotes, updateServings, setImage, removeImage };
+  // Only the active plan lets go of the recipe; older plans keep their row and show "Deleted recipe".
+  async function deleteRecipe(recipeId: string): Promise<void> {
+    const old = await db.getFirstAsync<{ image_file: string | null }>(
+      'SELECT image_file FROM recipes WHERE id = ?', [recipeId]);
+    await db.runAsync('BEGIN');
+    try {
+      await db.runAsync(
+        `DELETE FROM plan_recipes
+          WHERE recipe_id = ? AND plan_id IN (SELECT id FROM weekly_plans WHERE is_active = 1)`,
+        [recipeId],
+      );
+      await db.runAsync('DELETE FROM recipes WHERE id = ?', [recipeId]);
+      await reDeriveActivePlan(db);
+      await db.runAsync('COMMIT');
+    } catch (e) {
+      await db.runAsync('ROLLBACK');
+      throw e;
+    }
+    await deleteRecipeImage(old?.image_file ?? null).catch(() => {});
+    bumpPlanVersion();
+  }
+
+  return {
+    recipes, loading, getById, updateNotes, updateServings, setImage, removeImage, deleteRecipe,
+  };
 }
