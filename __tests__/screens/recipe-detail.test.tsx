@@ -52,6 +52,9 @@ jest.mock('../../hooks/useInPlanRecipes', () => ({
   useInPlanRecipes: () => mockPlanState.inPlan,
 }));
 
+const mockAddToPlan = { ready: true, inPlan: new Set<string>(), totalServes: 0, add: jest.fn(), remove: jest.fn() };
+jest.mock('../../hooks/useAddToPlan', () => ({ useAddToPlan: () => mockAddToPlan }));
+
 jest.mock('../../hooks/useProducts', () => ({
   useProducts: () => ({
     upsert: mockUpsert,
@@ -114,6 +117,31 @@ import RecipeDetailScreen from '../../app/recipe/[id]';
 function setNotes(notes: string | null) {
   mockRecipesState.current = [{ ...mockRecipeBase, notes }];
 }
+
+describe('RecipeDetailScreen — add to plan', () => {
+  afterEach(() => { mockAddToPlan.inPlan = new Set(); mockAddToPlan.ready = true; });
+
+  it('adds the recipe being read', () => {
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add to plan'));
+    expect(mockAddToPlan.add).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1', servings: 3 }));
+  });
+
+  it("says when it's in the plan, and can take it out", () => {
+    mockAddToPlan.inPlan = new Set(['r1']);
+    const { getByText, getByLabelText, queryByLabelText } = render(<RecipeDetailScreen />);
+    expect(getByText('In your plan')).toBeTruthy();
+    expect(queryByLabelText('Add to plan')).toBeNull();
+    fireEvent.press(getByLabelText('Remove from plan'));
+    expect(mockAddToPlan.remove).toHaveBeenCalledWith('r1');
+  });
+
+  it('offers nothing until the plan has been read', () => {
+    mockAddToPlan.ready = false;
+    const { queryByLabelText } = render(<RecipeDetailScreen />);
+    expect(queryByLabelText('Add to plan')).toBeNull();
+  });
+});
 
 describe('RecipeDetailScreen — notes', () => {
   beforeEach(() => {

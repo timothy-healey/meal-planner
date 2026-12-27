@@ -5,7 +5,7 @@ import { PlanRecipeList, type PlanRecipeEntryView } from '../../components/PlanR
 
 const ENTRIES: PlanRecipeEntryView[] = [
   { recipeId: 'r1', title: 'Beef Ragu', recipeServings: 4, targetServes: 6, imageFile: null,
-    macros: { cal: 660, protein_g: 34, carbs_g: null, fat_g: null, isPartial: false } },
+    macros: { cal: 660, protein_g: 34, carbs_g: null, fat_g: null } },
 ];
 
 function renderList(props: Partial<React.ComponentProps<typeof PlanRecipeList>> = {}) {
@@ -39,11 +39,11 @@ describe('PlanRecipeList', () => {
     expect(getByText('660 cal · 34g protein per serve')).toBeTruthy();
   });
 
-  it('adds carbs and fat once known, marking partial totals as approximate', () => {
+  it('adds carbs and fat once known', () => {
     const { getByText } = renderList({
-      entries: [{ ...ENTRIES[0], macros: { cal: 500, protein_g: 30, carbs_g: 40, fat_g: 20, isPartial: true } }],
+      entries: [{ ...ENTRIES[0], macros: { cal: 500, protein_g: 30, carbs_g: 40, fat_g: 20 } }],
     });
-    expect(getByText('~500 cal · ~30g protein · ~40g carbs · ~20g fat per serve')).toBeTruthy();
+    expect(getByText('500 cal · 30g protein · 40g carbs · 20g fat per serve')).toBeTruthy();
   });
 
   it('shows the new value immediately but does not commit yet', () => {

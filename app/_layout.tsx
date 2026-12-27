@@ -41,6 +41,7 @@ export default function RootLayout() {
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="recipe/[id]" />
+              <Stack.Screen name="add-recipes" />
               <Stack.Screen name="batch-plan" />
               <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
               <Stack.Screen name="category-order" options={{ presentation: 'modal' }} />

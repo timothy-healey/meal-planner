@@ -8,6 +8,7 @@ import Animated, {
   Extrapolation,
 } from 'react-native-reanimated';
 import { useLocalSearchParams, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import * as ImagePicker from 'expo-image-picker';
@@ -25,6 +26,7 @@ import { ServesSheet } from '../../components/ServesSheet';
 import { RecipeThumb } from '../../components/RecipeThumb';
 import { useRecipes } from '../../hooks/useRecipes';
 import { usePlan } from '../../hooks/usePlan';
+import { useAddToPlan } from '../../hooks/useAddToPlan';
 import { useInPlanRecipes } from '../../hooks/useInPlanRecipes';
 import { useProducts } from '../../hooks/useProducts';
 import { useRecipeIngredients } from '../../hooks/useRecipeIngredients';
@@ -48,6 +50,8 @@ export default function RecipeDetailScreen() {
   const { recipes, updateNotes, updateServings, setImage, removeImage, deleteRecipe } = useRecipes();
   const { plan } = usePlan();
   const inPlanIds = useInPlanRecipes(plan);
+  const addToPlan = useAddToPlan();
+  const insets = useSafeAreaInsets();
   const recipe = recipes.find((r) => r.id === id) ?? null;
   const { upsert, getNutritionForIngredients } = useProducts();
   const { updateIngredient, addIngredient, deleteIngredient } = useRecipeIngredients();
@@ -467,6 +471,40 @@ export default function RecipeDetailScreen() {
         </TouchableOpacity>
       </Animated.ScrollView>
 
+      {addToPlan.ready && (
+        <View style={[styles.planBar, { paddingBottom: insets.bottom + spacing[3] }]}>
+          {addToPlan.inPlan.has(recipe.id) ? (
+            <>
+              <View style={styles.inPlan}>
+                <Ionicons name="checkmark-circle" size={22} color={colors.green} />
+                <AppText weight="bold" size="md" color="green">In your plan</AppText>
+              </View>
+              <TouchableOpacity
+                onPress={() => addToPlan.remove(recipe.id)}
+                style={styles.removeFromPlan}
+                accessibilityRole="button"
+                accessibilityLabel="Remove from plan"
+              >
+                <AppText weight="semibold" size="md" color="textSecondary">Remove</AppText>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                addToPlan.add(recipe);
+              }}
+              style={styles.addToPlan}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Add to plan"
+            >
+              <AppText weight="bold" size="md" color="onGreen">Add to plan</AppText>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
       <IngredientSheet
         visible={sheet !== null}
         mode={sheet?.mode ?? 'add'}
@@ -541,5 +579,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[1],
   },
+  // One height for both states, so the page doesn't move when the recipe goes in.
+  planBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing[4], paddingTop: spacing[3],
+    backgroundColor: colors.cream, borderTopWidth: 1, borderTopColor: colors.divider,
+  },
+  addToPlan: {
+    flex: 1, height: 48, borderRadius: radius.full, backgroundColor: colors.orange,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  inPlan: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], height: 48 },
+  removeFromPlan: { height: 48, paddingLeft: spacing[4], justifyContent: 'center' },
   stepListWrapper: { padding: spacing[4] },
 });

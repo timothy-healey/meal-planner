@@ -42,7 +42,7 @@ function parseLocalDate(iso: string): Date {
 export default function PlanScreen() {
   const insets = useSafeAreaInsets();
   const { plan, loading } = usePlan();
-  const { buildPlan } = useBuildPlan();
+  const { buildPlan } = useBuildPlan(() => router.push('/add-recipes'));
 
   const days = useMemo<DisplayDay[]>(() => {
     if (!plan) return [];
