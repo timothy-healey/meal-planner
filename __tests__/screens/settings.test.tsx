@@ -18,7 +18,10 @@ jest.mock('../../hooks/useBackup', () => ({
 }));
 jest.mock('../../hooks/usePlan', () => ({ usePlan: () => ({ plan: null }) }));
 jest.mock('../../hooks/useBuildPlan', () => ({ useBuildPlan: () => ({ buildPlan: jest.fn() }) }));
-jest.mock('../../providers/DatabaseProvider', () => ({ useDb: () => ({ fake: 'db' }) }));
+jest.mock('../../providers/DatabaseProvider', () => ({
+  useDb: () => ({ fake: 'db' }),
+  usePlanVersion: () => ({ planVersion: 0, bumpPlanVersion: jest.fn() }),
+}));
 jest.mock('../../lib/exportContext', () => ({ buildClaudeContext: jest.fn().mockResolvedValue('{"x":1}') }));
 
 describe('SettingsScreen, Claude context', () => {

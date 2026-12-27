@@ -3,7 +3,7 @@ import { Directory, File as FSFile, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useDb } from '../providers/DatabaseProvider';
+import { useDb, usePlanVersion } from '../providers/DatabaseProvider';
 import { runMigrations, rewriteProductKeys } from '../lib/db/migrations';
 import { reDeriveActivePlan } from '../lib/plan/reDeriveActivePlan';
 
@@ -33,6 +33,7 @@ function isCancellation(e: unknown): boolean {
 
 export function useBackup(onRestore?: () => void) {
   const db = useDb();
+  const { bumpPlanVersion } = usePlanVersion();
   const [status, setStatus] = useState<BackupStatus>({ type: 'idle' });
   const [folder, setFolder] = useState<SavedFolder | null>(null);
 
@@ -268,9 +269,11 @@ export function useBackup(onRestore?: () => void) {
     } catch (e) {
       console.warn('Re-deriving the shopping list after restore failed', e);
     }
+    // The tabs stay mounted, so without this they keep showing the replaced data.
+    bumpPlanVersion();
     setStatus({ type: 'success', message: 'Backup restored' });
     onRestore?.();
-  }, [db, onRestore]);
+  }, [db, bumpPlanVersion, onRestore]);
 
   return {
     saveBackup,
