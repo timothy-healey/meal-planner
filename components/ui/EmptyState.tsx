@@ -16,7 +16,7 @@ interface EmptyStateProps {
 export function EmptyState({ onImport, onBuild, onImportRecipes, importingRecipes }: EmptyStateProps) {
   return (
     <View style={styles.container}>
-      <AppText color="textSecondary">
+      <AppText color="textSecondary" style={styles.message}>
         The pantry's empty. Drop in a meal plan, or build one from recipes you
         already have.
       </AppText>
@@ -37,5 +37,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing[4],
+    paddingHorizontal: spacing[8],
   },
+  message: { textAlign: 'center' },
 });

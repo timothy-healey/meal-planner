@@ -1,11 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { View, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  interpolate,
+  Extrapolation,
+} from 'react-native-reanimated';
 import { useLocalSearchParams, router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import * as ImagePicker from 'expo-image-picker';
 import { GreenHeader } from '../../components/ui/GreenHeader';
+import { HeaderAction } from '../../components/ui/HeaderAction';
 import { AppText } from '../../components/ui/AppText';
+import { Row } from '../../components/ui/Row';
 import { CategoryHeader } from '../../components/ui/CategoryHeader';
 import { StepList } from '../../components/ui/StepList';
 import { IngredientRow } from '../../components/IngredientRow';
@@ -28,6 +37,10 @@ import type { ProductRow } from '../../types/db';
 import type { ProductInput } from '../../hooks/useProducts';
 import type { Ingredient } from '../../meal_plan.types';
 
+const PHOTO_HEIGHT = 260;
+/** How small the photo gets, as it leaves the top of the screen. */
+const PHOTO_MIN_SCALE = 0.35;
+
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { recipes, updateNotes, updateServings, setImage, removeImage } = useRecipes();
@@ -45,6 +58,25 @@ export default function RecipeDetailScreen() {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [notesSheetVisible, setNotesSheetVisible] = useState(false);
   const [servesSheetVisible, setServesSheetVisible] = useState(false);
+
+  const scrollY = useSharedValue(0);
+  // Measured, as the photo may be the small placeholder and the title may wrap.
+  const photoHeight = useSharedValue(PHOTO_HEIGHT);
+  const titleEnd = useSharedValue(PHOTO_HEIGHT);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+  // Shrinks towards the title below it, then fades before the last of it leaves.
+  const photoStyle = useAnimatedStyle(() => {
+    const h = photoHeight.value;
+    return {
+      opacity: interpolate(scrollY.value, [h * 0.5, h * 0.9], [1, 0], Extrapolation.CLAMP),
+      transform: [{ scale: interpolate(scrollY.value, [0, h], [1, PHOTO_MIN_SCALE], Extrapolation.CLAMP) }],
+    };
+  });
+  const barTitleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [titleEnd.value - 16, titleEnd.value], [0, 1], Extrapolation.CLAMP),
+  }));
 
   useEffect(() => {
     if (!recipe) { setLinks({}); return; }
@@ -201,41 +233,59 @@ export default function RecipeDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <GreenHeader>
-        <View style={styles.headerContent}>
-          <View style={styles.topRow}>
+      <GreenHeader style={styles.bar}>
+        <Row justify="space-between" gap={3}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Back to Recipes"
+          >
+            <AppText weight="bold" color="onGreenSubtle" size="sm">‹ Recipes</AppText>
+          </TouchableOpacity>
+          {/* Takes over once the full title has scrolled away. Hidden from screen readers: it repeats that title. */}
+          <Animated.View
+            style={[styles.barTitle, barTitleStyle]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <AppText weight="bold" color="onGreen" size="lg" numberOfLines={1}>{recipe.title}</AppText>
+          </Animated.View>
+          <HeaderAction
+            label={recipe.notes && recipe.notes.trim() ? '✎ Note' : '+ Note'}
+            onPress={openNotesSheet}
+            accessibilityLabel={recipe.notes && recipe.notes.trim() ? 'Edit notes' : 'Add notes'}
+          />
+        </Row>
+      </GreenHeader>
+
+      <Animated.ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyContent}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.hero}>
+          {/* Keeps the gap green when the page is pulled down past its top. */}
+          <View style={styles.heroOverscroll} />
+          <Animated.View
+            style={[styles.photoBox, photoStyle]}
+            onLayout={(e) => { photoHeight.value = e.nativeEvent.layout.height; }}
+          >
             <TouchableOpacity
-              onPress={() => router.back()}
-              style={styles.backBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Back to Recipes"
-            >
-              <AppText weight="bold" color="onGreenSubtle" size="sm">‹ Recipes</AppText>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={openNotesSheet}
-              style={styles.notesPill}
+              onPress={openPhotoMenu}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={recipe.notes && recipe.notes.trim() ? 'Edit notes' : 'Add notes'}
+              accessibilityLabel={recipe.image_file ? 'Change photo' : 'Add photo'}
             >
-              <AppText weight="bold" color="onGreen" size="xs">
-                {recipe.notes && recipe.notes.trim() ? '✎ Note' : '+ Note'}
-              </AppText>
+              <RecipeThumb imageFile={recipe.image_file} size={96} imageStyle={styles.photo} />
             </TouchableOpacity>
+          </Animated.View>
+          <View onLayout={(e) => { const { y, height } = e.nativeEvent.layout; titleEnd.value = y + height; }}>
+            <AppText weight="extrabold" color="onGreen" size="2xl" numberOfLines={2}>
+              {recipe.title}
+            </AppText>
           </View>
-          <TouchableOpacity
-            onPress={openPhotoMenu}
-            style={styles.photoBtn}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={recipe.image_file ? 'Change photo' : 'Add photo'}
-          >
-            <RecipeThumb imageFile={recipe.image_file} size={160} />
-          </TouchableOpacity>
-          <AppText weight="extrabold" color="onGreen" size="2xl" numberOfLines={2}>
-            {recipe.title}
-          </AppText>
           {recipe.source_url ? (
             <TouchableOpacity
               onPress={() => WebBrowser.openBrowserAsync(recipe.source_url as string)}
@@ -305,9 +355,7 @@ export default function RecipeDetailScreen() {
             </View>
           </View>
         </View>
-      </GreenHeader>
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
         <View style={styles.section}>
           <CategoryHeader label="Ingredients" isOneoff={false} />
           <View style={styles.card}>
@@ -365,7 +413,7 @@ export default function RecipeDetailScreen() {
             </TouchableOpacity>
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <IngredientSheet
         visible={sheet !== null}
@@ -400,45 +448,29 @@ export default function RecipeDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
   notFound: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.cream },
-  headerContent: { paddingBottom: spacing[1], gap: spacing[2] },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  bar: { paddingBottom: 0 },
+  // paddingTop matches HeaderAction, so all three sit on one line.
+  barTitle: { flex: 1, alignItems: 'center', paddingTop: spacing[1] },
+  backBtn: { minHeight: 44, justifyContent: 'center', paddingTop: spacing[1] },
+  hero: {
+    backgroundColor: colors.green, gap: spacing[2],
+    paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[4],
   },
-  backBtn: {
-    paddingVertical: spacing[4], paddingRight: spacing[4],
-    alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center',
+  heroOverscroll: {
+    position: 'absolute', left: 0, right: 0, bottom: '100%', height: 600, backgroundColor: colors.green,
   },
-  notesPill: {
-    backgroundColor: colors.headerPill,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    borderRadius: radius.full,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  photoBtn: { alignSelf: 'flex-start' },
+  photoBox: { transformOrigin: 'bottom left' },
+  photo: { width: '100%', height: PHOTO_HEIGHT, borderRadius: radius.md },
   sourceLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   notesBody: {
     padding: spacing[4],
   },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  pill: {
-    backgroundColor: colors.headerPill,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1],
-    borderRadius: radius.full,
-  },
-  servesPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[1],
-    paddingRight: spacing[2],
-  },
+  // The stats have no background, so no side padding: the first one lines up with the title.
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[5], rowGap: spacing[2] },
+  pill: { paddingVertical: spacing[1] },
+  servesPill: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   body: { flex: 1 },
-  bodyContent: { paddingTop: spacing[2], paddingBottom: spacing[10], gap: spacing[4] },
+  bodyContent: { paddingBottom: spacing[10], gap: spacing[4] },
   section: { gap: spacing[2], paddingHorizontal: spacing[4] },
   card: { backgroundColor: colors.card, borderRadius: radius.md, overflow: 'hidden' },
   methodHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
