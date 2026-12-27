@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, View, Pressable, ScrollView, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
+import { Modal, View, Pressable, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from './ui/AppText';
+import { SearchField } from './ui/SearchField';
 import { RecipeThumb } from './RecipeThumb';
 import { CategoryHeader } from './ui/CategoryHeader';
 import { searchRecipes } from '../lib/recipes/search';
@@ -9,7 +10,7 @@ import { completenessLabel } from '../lib/recipes/completeness';
 import type { RecipeCompleteness } from '../types/db';
 import type { Ingredient } from '../meal_plan.types';
 import type { SharedItems } from '../lib/plan/overlap';
-import { colors, font, radius, spacing } from '../constants/tokens';
+import { colors, radius, spacing } from '../constants/tokens';
 
 export interface PickableRecipe {
   id: string;
@@ -161,22 +162,12 @@ export function RecipePickerSheet({
             </AppText>
           ) : (
             <>
-              <View style={styles.searchWrap}>
-                <Ionicons name="search" size={16} color={colors.textTertiary} style={{ marginRight: 6 }} />
-                <TextInput
-                  style={styles.searchInput}
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Search recipes or ingredients"
-                  placeholderTextColor={colors.textTertiary}
-                  accessibilityLabel="Search recipes or ingredients"
-                />
-                {query.length > 0 && (
-                  <TouchableOpacity onPress={() => setQuery('')} accessibilityLabel="Clear search">
-                    <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                )}
-              </View>
+              <SearchField
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search recipes or ingredients"
+                style={styles.search}
+              />
 
               <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {results.length === 0 ? (
@@ -247,16 +238,7 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, paddingHorizontal: spacing[3] },
   rowInPlan: { opacity: 0.45 },
-  searchWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.card, borderRadius: radius.full,
-    paddingHorizontal: spacing[3], minHeight: 40,
-    marginBottom: spacing[3],
-  },
-  searchInput: {
-    flex: 1, fontFamily: font.family.semibold, fontSize: font.size.md,
-    color: colors.textPrimary, padding: 0,
-  },
+  search: { marginBottom: spacing[3] },
   footerBtn: {
     minHeight: 48, borderRadius: radius.full, backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center', marginTop: spacing[2],
