@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { router } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GreenHeader } from './ui/GreenHeader';
@@ -29,7 +29,9 @@ export function SelfBuiltPlanView({ planId }: Props) {
   const insets = useSafeAreaInsets();
   const { rows, loading: rowsLoading, addRecipes, setServes, removeRecipe } = usePlanRecipes(planId);
   const { recipes, loading: recipesLoading } = useRecipes();
-  const { items } = useShoppingItems(planId);
+  const { items, reload: reloadItems } = useShoppingItems(planId);
+  // Items added or cleared on the Shop tab change the line count without changing the plan.
+  useFocusEffect(useCallback(() => { reloadItems(); }, [reloadItems]));
   const [pickerVisible, setPickerVisible] = useState(false);
   const { buildPlan } = useBuildPlan();
   const { getAll } = useProducts();

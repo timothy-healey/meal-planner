@@ -12,7 +12,7 @@ export interface ShoppingItem extends ShoppingItemRow {
 
 export function useShoppingItems(planId: string | null) {
   const db = useDb();
-  const { planVersion } = usePlanVersion();
+  const { planVersion, bumpPlanVersion } = usePlanVersion();
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -54,8 +54,8 @@ export function useShoppingItems(planId: string | null) {
     estimatedPrice: number;
     category: string;
     note?: string | null;
-  }) => {
-    if (!planId) return;
+  }, forPlanId: string | null = planId) => {
+    if (!forPlanId) return;
     const { categoryOrder, itemOrder } = nextOrders(items, data.category);
     const id = generateId();
     await db.runAsync(
@@ -63,11 +63,13 @@ export function useShoppingItems(planId: string | null) {
          (id, plan_id, category, category_order, item_order, name, qty,
           estimated_price, is_oneoff, note, is_checked)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0)`,
-      [id, planId, data.category, categoryOrder, itemOrder,
+      [id, forPlanId, data.category, categoryOrder, itemOrder,
        data.name, data.qty, data.estimatedPrice, data.note ?? null]
     );
-    await load();
-  }, [planId, items, db, load]);
+    // A plan made just now for this item isn't the one `load` reads yet.
+    if (forPlanId === planId) await load();
+    else bumpPlanVersion();
+  }, [planId, items, db, load, bumpPlanVersion]);
 
   const deleteItem = useCallback(async (itemId: string) => {
     await db.runAsync('DELETE FROM shopping_items WHERE id = ?', [itemId]);

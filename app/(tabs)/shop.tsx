@@ -1,6 +1,5 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { View, TouchableOpacity, StyleSheet, Alert } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
   useAnimatedScrollHandler,
@@ -13,14 +12,16 @@ import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { GreenHeader } from '../../components/ui/GreenHeader';
 import { AppText } from '../../components/ui/AppText';
-import { EmptyState } from '../../components/ui/EmptyState';
+import { Pill } from '../../components/ui/Pill';
 import { ShopSkeleton } from '../../components/ui/ShopSkeleton';
 import { CategorySection } from '../../components/CategorySection';
 import { BasketSection } from '../../components/BasketSection';
-import { AddItemSheet } from '../../components/AddItemSheet';
+import { AddItemSheet, type ItemFormData } from '../../components/AddItemSheet';
 import { ReviewItemSheet } from '../../components/ReviewItemSheet';
 import { StorePickerSheet } from '../../components/StorePickerSheet';
 import { usePlan } from '../../hooks/usePlan';
+import { thisSunday } from '../../hooks/useBuildPlan';
+import { CATEGORIES } from '../../lib/plan/categories';
 import { useShoppingItems } from '../../hooks/useShoppingItems';
 import { usePurchaseHistory } from '../../hooks/usePurchaseHistory';
 import { useShoppingMode } from '../../hooks/useShoppingMode';
@@ -34,11 +35,13 @@ import { colors, spacing, radius, shadow } from '../../constants/tokens';
 
 const TITLE_COLLAPSE_START = 10;
 const TITLE_COLLAPSE_END = 55;
+// Reads take milliseconds, so this long means one was lost.
+const LOAD_TIMEOUT_MS = 3000;
 
 export default function ShopScreen() {
-  const insets = useSafeAreaInsets();
-  const { plan, loading: planLoading } = usePlan();
+  const { plan, loading: planLoading, refresh: refreshPlan, createSelfBuiltPlan } = usePlan();
   const planId = plan?.row.id ?? null;
+  const isImported = plan !== null && plan.row.source !== 'self_built';
   const { items, loading: itemsLoading, reload: reloadItems, toggleItem, addItem, updateItem, deleteItem, deleteChecked } = useShoppingItems(planId);
   const { applySavedOrder, reload: reloadCategoryOrder } = useCategoryOrder();
   const { pendingRecords, addRecord, deletePending, getLatestForItem, reload: reloadPending } = usePurchaseHistory(planId);
@@ -50,6 +53,22 @@ export default function ShopScreen() {
   const [reviewLatest, setReviewLatest] = useState<PurchaseHistoryRowWithProduct | null>(null);
   const [storePickerVisible, setStorePickerVisible] = useState(false);
   const [pendingScan, setPendingScan] = useState<ScanResult | null>(null);
+
+  const loading = planLoading || itemsLoading;
+  const [retries, setRetries] = useState(0);
+  const retryLoad = () => {
+    refreshPlan().catch((e) => console.warn('Loading the plan failed', e));
+    reloadItems().catch((e) => console.warn('Loading the shopping list failed', e));
+  };
+  useEffect(() => {
+    if (!loading) { setRetries(0); return; }
+    if (retries >= 2) return;
+    const timer = setTimeout(() => {
+      if (retries === 0) retryLoad();
+      setRetries(retries + 1);
+    }, LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [loading, retries]);
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler((event) => {
@@ -82,7 +101,12 @@ export default function ShopScreen() {
   } = useMemo(() => {
     const unchecked = items.filter((i) => i.is_checked === 0);
     const checked = items.filter((i) => i.is_checked === 1);
-    const allCats = [...new Set(items.map((i) => i.category))];
+    // An imported plan names its own categories; otherwise offer the standard ones, so an
+    // empty list still has somewhere to put an item.
+    const used = items.map((i) => i.category);
+    const allCats = [...new Set(
+      isImported && used.length > 0 ? used : [...CATEGORIES, ...used],
+    )];
     const uncheckedCatNames = [...new Set(unchecked.map((i) => i.category))];
     const oneoffCats = new Set(
       unchecked.filter((i) => i.is_oneoff === 1).map((i) => i.category),
@@ -97,7 +121,7 @@ export default function ShopScreen() {
       orderedCategories: [...regular, ...oneoff],
       oneoffCategorySet: oneoffCats,
     };
-  }, [items, applySavedOrder]);
+  }, [items, applySavedOrder, isImported]);
 
   const pendingCount = pendingRecords.length;
   const totalItems = items.length;
@@ -107,6 +131,11 @@ export default function ShopScreen() {
   );
   const showReviewCta = mode === 'review' && pendingCount > 0;
   const showClearCta = mode === 'quick' && checkedItems.length > 0;
+
+  // Items belong to a plan, so the first one added without a plan starts one.
+  async function handleAdd(data: ItemFormData) {
+    await addItem(data, planId ?? await createSelfBuiltPlan(thisSunday()));
+  }
 
   async function handleToggle(itemId: string) {
     const item = items.find((i) => i.id === itemId);
@@ -167,16 +196,13 @@ export default function ShopScreen() {
     );
   }
 
-  if (planLoading || itemsLoading) {
-    return <ShopSkeleton />;
-  }
-
-  if (!plan) {
+  if (loading) {
+    if (retries < 2) return <ShopSkeleton />;
+    // Not the empty message: the list may well have things on it.
     return (
-      <View style={styles.outerEmpty}>
-        <View style={[styles.emptyContainer, { marginTop: insets.top }]}>
-          <EmptyState onImport={() => router.push('/settings')} />
-        </View>
+      <View style={[styles.container, styles.failed]}>
+        <AppText weight="bold" size="lg" color="textPrimary">Your list didn't load</AppText>
+        <Pill label="Try again" icon="refresh" onPress={retryLoad} />
       </View>
     );
   }
@@ -226,9 +252,11 @@ export default function ShopScreen() {
           </Animated.View>
 
           <View style={styles.weekStoreRow}>
-            <AppText weight="semibold" color="onGreenSubtle" size="xs">
-              Week of {formatWeekOf(plan.row.week_starting)}
-            </AppText>
+            {plan && (
+              <AppText weight="semibold" color="onGreenSubtle" size="xs">
+                Week of {formatWeekOf(plan.row.week_starting)}
+              </AppText>
+            )}
             {mode === 'review' && activeStore && (
               <View style={styles.storeBadge}>
                 <Ionicons name="location-outline" size={12} color={colors.onGreenSubtle} />
@@ -282,6 +310,19 @@ export default function ShopScreen() {
         onScroll={scrollHandler}
         scrollEventThrottle={16}
       >
+        {items.length === 0 && (
+          <View style={styles.empty}>
+            <AppText weight="bold" size="lg" color="textPrimary">Your list is empty</AppText>
+            <AppText color="textSecondary" style={styles.emptyText}>
+              Add recipes to your plan and their ingredients show up here, or add items yourself.
+            </AppText>
+            <Pill label="Add an item" icon="add" onPress={() => setSheetVisible(true)} />
+            {!plan && (
+              <Pill label="Import meal plan" icon="folder-open-outline" onPress={() => router.push('/settings')} />
+            )}
+          </View>
+        )}
+
         {orderedCategories.map((cat) => {
           const catItems = uncheckedItems.filter((i) => i.category === cat);
           return (
@@ -307,20 +348,22 @@ export default function ShopScreen() {
         )}
       </Animated.ScrollView>
 
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => setSheetVisible(true)}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityLabel="Add item to shopping list"
-      >
-        <Ionicons name="add" size={32} color={colors.onGreen} />
-      </TouchableOpacity>
+      {items.length > 0 && (
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={() => setSheetVisible(true)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Add item to shopping list"
+        >
+          <Ionicons name="add" size={32} color={colors.onGreen} />
+        </TouchableOpacity>
+      )}
 
       <AddItemSheet
         visible={sheetVisible || editingItem !== null}
         categories={allCategories}
-        onAdd={addItem}
+        onAdd={handleAdd}
         onSave={(id, data) => {
           updateItem(id, data);
           setEditingItem(null);
@@ -357,8 +400,9 @@ export default function ShopScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
-  outerEmpty: { flex: 1, backgroundColor: colors.green },
-  emptyContainer: { flex: 1, backgroundColor: colors.cream },
+  empty: { alignItems: 'center', gap: spacing[4], paddingHorizontal: spacing[8], paddingTop: spacing[10] },
+  failed: { alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
+  emptyText: { textAlign: 'center' },
   headerContent: { paddingBottom: spacing[1], gap: spacing[1] },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   // The title sits low in its line box; the nudge centres the controls on it.
