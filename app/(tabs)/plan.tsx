@@ -85,7 +85,7 @@ export default function PlanScreen() {
   // A self-built plan has no per-day structure — days_json is []. Its home is
   // the recipe set, not the day grid.
   if (plan.row.source === "self_built") {
-    return <SelfBuiltPlanView planId={plan.row.id} />;
+    return <SelfBuiltPlanView key={plan.row.id} planId={plan.row.id} />;
   }
 
   // plan.days is DayPlan[] — already parsed, access d.meals.breakfast.name etc.

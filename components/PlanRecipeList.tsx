@@ -17,7 +17,8 @@ export interface PlanRecipeEntryView {
 
 interface Props {
   entries: PlanRecipeEntryView[];
-  onSetServes: (recipeId: string, next: number) => void;
+  /** Resolves once `entries` carries the new value. */
+  onSetServes: (recipeId: string, next: number) => void | Promise<void>;
   onRemove: (recipeId: string) => void;
   onAdd: () => void;
   onOpen: (recipeId: string) => void;
@@ -43,12 +44,17 @@ export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setPending((p) => ({ ...p, [recipeId]: next }));
     clearTimeout(timers.current[recipeId]);
-    timers.current[recipeId] = setTimeout(() => {
-      onSetServes(recipeId, next);
-      setPending((p) => {
-        const { [recipeId]: _drop, ...rest } = p;
-        return rest;
-      });
+    timers.current[recipeId] = setTimeout(async () => {
+      try {
+        await onSetServes(recipeId, next);
+      } finally {
+        // Only now: letting go before the save lands flashes the old number.
+        setPending((p) => {
+          if (p[recipeId] !== next) return p; // tapped again meanwhile
+          const { [recipeId]: _drop, ...rest } = p;
+          return rest;
+        });
+      }
     }, COMMIT_DELAY_MS);
   }
 

@@ -4,6 +4,7 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GreenHeader } from './ui/GreenHeader';
 import { AppText } from './ui/AppText';
+import { PlanSkeleton } from './ui/PlanSkeleton';
 import { HeaderAction } from './ui/HeaderAction';
 import { Row } from './ui/Row';
 import { PlanRecipeList, type PlanRecipeEntryView } from './PlanRecipeList';
@@ -24,8 +25,8 @@ interface Props {
 
 export function SelfBuiltPlanView({ planId }: Props) {
   const insets = useSafeAreaInsets();
-  const { rows, addRecipes, setServes, removeRecipe } = usePlanRecipes(planId);
-  const { recipes } = useRecipes();
+  const { rows, loading: rowsLoading, addRecipes, setServes, removeRecipe } = usePlanRecipes(planId);
+  const { recipes, loading: recipesLoading } = useRecipes();
   const { items } = useShoppingItems(planId);
   const [pickerVisible, setPickerVisible] = useState(false);
   const { buildPlan } = useBuildPlan();
@@ -86,6 +87,9 @@ export function SelfBuiltPlanView({ planId }: Props) {
     for (const r of recipes) out[r.id] = sharedItems(r, planKeys, productItemName);
     return out;
   }, [rows, recipes, productItemName]);
+
+  // Until both are in, every row would read as a deleted recipe.
+  if (rowsLoading || recipesLoading) return <PlanSkeleton />;
 
   return (
     <View style={styles.container}>

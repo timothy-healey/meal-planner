@@ -67,6 +67,36 @@ describe('PlanRecipeList', () => {
     jest.useRealTimers();
   });
 
+  it('holds the new value while the save is in flight, then hands back to the plan', async () => {
+    // Dropping it at commit time flashed the old number until the reload landed.
+    jest.useFakeTimers();
+    let saved!: () => void;
+    const onSetServes = jest.fn(() => new Promise<void>((resolve) => { saved = resolve; }));
+    const { getByLabelText } = renderList({ onSetServes });
+    fireEvent.press(getByLabelText('Increase serves for Beef Ragu'));
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(getByLabelText('Make 7 serves of Beef Ragu')).toBeTruthy();
+    // This plan never changed, so letting go shows its value again.
+    await act(async () => { saved(); });
+    expect(getByLabelText('Make 6 serves of Beef Ragu')).toBeTruthy();
+    jest.useRealTimers();
+  });
+
+  it('keeps a tap made while an earlier save is still in flight', async () => {
+    jest.useFakeTimers();
+    const saves: (() => void)[] = [];
+    const onSetServes = jest.fn(() => new Promise<void>((resolve) => { saves.push(resolve); }));
+    const { getByLabelText } = renderList({ onSetServes });
+    fireEvent.press(getByLabelText('Increase serves for Beef Ragu'));
+    await act(async () => { jest.advanceTimersByTime(400); });
+    fireEvent.press(getByLabelText('Increase serves for Beef Ragu'));
+    await act(async () => { saves[0](); });
+    expect(getByLabelText('Make 8 serves of Beef Ragu')).toBeTruthy();
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(onSetServes).toHaveBeenLastCalledWith('r1', 8);
+    jest.useRealTimers();
+  });
+
   it('will not go below one serve', () => {
     jest.useFakeTimers();
     const onSetServes = jest.fn();
