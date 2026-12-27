@@ -151,8 +151,8 @@ export default function PlanScreen() {
               accessibilityRole="button"
               accessibilityLabel="Build a new plan from recipes"
             >
-              <Ionicons name="add" size={14} color={colors.green} />
-              <AppText weight="bold" color="green" size="2xs">
+              <Ionicons name="add" size={18} color={colors.green} />
+              <AppText weight="bold" color="green" size="sm">
                 New plan
               </AppText>
             </TouchableOpacity>
@@ -162,8 +162,8 @@ export default function PlanScreen() {
               accessibilityRole="button"
               accessibilityLabel="Import new meal plan"
             >
-              <Ionicons name="folder-open-outline" size={14} color={colors.green} />
-              <AppText weight="bold" color="green" size="2xs">
+              <Ionicons name="folder-open-outline" size={18} color={colors.green} />
+              <AppText weight="bold" color="green" size="sm">
                 Import
               </AppText>
             </TouchableOpacity>
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", gap: spacing[2], alignItems: "center" },
   importBtn: {
     flexDirection: "row",
-    gap: spacing[1] + 2,
+    gap: spacing[2],
     backgroundColor: colors.card,
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[2],

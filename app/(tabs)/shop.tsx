@@ -361,7 +361,8 @@ const styles = StyleSheet.create({
   emptyContainer: { flex: 1, backgroundColor: colors.cream },
   headerContent: { paddingBottom: spacing[1], gap: spacing[1] },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  titleRowRight: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  // The title sits low in its line box; the nudge centres the controls on it.
+  titleRowRight: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], transform: [{ translateY: 3 }] },
   modeSeg: {
     flexDirection: 'row', backgroundColor: colors.headerPill,
     borderRadius: radius.full, padding: 0, gap: 2,
