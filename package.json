@@ -1,7 +1,7 @@
 {
   "name": "meal-planner",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
@@ -52,6 +52,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "build:apk": "./scripts/build-apk.sh",
+    "version": "node scripts/set-version.js",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

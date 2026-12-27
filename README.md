@@ -64,6 +64,16 @@ npx tsc --noEmit     # typecheck
 `ios/` and `android/` are gitignored — run `npx expo prebuild` if you need the
 native projects regenerated.
 
+### Versions and builds
+
+Versions follow [semantic versioning](https://semver.org): patch for fixes, minor
+for new features, major for changes that break older backups or plan files.
+
+```sh
+npm version minor --no-git-tag-version   # or: patch, major. Updates package.json and app.json
+npm run build:apk                        # ~/Downloads/meal-planner-<version>.apk
+```
+
 ## Working on it
 
 Read [`AGENTS.md`](AGENTS.md) first. The short version: **Expo has changed** —
