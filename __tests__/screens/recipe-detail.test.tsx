@@ -7,6 +7,7 @@ const mockUpdateServings = jest.fn().mockResolvedValue(undefined);
 const mockGetNutritionForIngredients = jest.fn().mockResolvedValue({});
 const mockSetImage = jest.fn().mockResolvedValue(undefined);
 const mockRemoveImage = jest.fn().mockResolvedValue(undefined);
+const mockDeleteRecipe = jest.fn().mockResolvedValue(undefined);
 const mockUpsert = jest.fn().mockResolvedValue('new-product-id');
 
 const mockRecipeBase = {
@@ -39,7 +40,16 @@ jest.mock('../../hooks/useRecipes', () => ({
     updateServings: mockUpdateServings,
     setImage: mockSetImage,
     removeImage: mockRemoveImage,
+    deleteRecipe: mockDeleteRecipe,
   }),
+}));
+
+const mockPlanState = { source: 'self_built', inPlan: new Set<string>() };
+jest.mock('../../hooks/usePlan', () => ({
+  usePlan: () => ({ plan: { row: { id: 'p1', source: mockPlanState.source } } }),
+}));
+jest.mock('../../hooks/useInPlanRecipes', () => ({
+  useInPlanRecipes: () => mockPlanState.inPlan,
 }));
 
 jest.mock('../../hooks/useProducts', () => ({
@@ -98,6 +108,7 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn().mockResolvedValue({ type: 'opened' }) }));
 
 import * as WebBrowser from 'expo-web-browser';
+import { router } from 'expo-router';
 import RecipeDetailScreen from '../../app/recipe/[id]';
 
 function setNotes(notes: string | null) {
@@ -512,5 +523,69 @@ describe('RecipeDetailScreen — photo', () => {
     buttons()[1].onPress!();
     await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(2));
     expect(alertSpy.mock.calls[1][0]).toBe('Allow camera access in Settings to add a picture.');
+  });
+});
+
+describe('RecipeDetailScreen — delete', () => {
+  type Button = { text: string; style?: string; onPress?: () => void };
+  let alertSpy: jest.SpyInstance;
+
+  const press = () => {
+    const screen = render(<RecipeDetailScreen />);
+    fireEvent.press(screen.getByLabelText('Delete recipe'));
+    const [title, message, buttons] = alertSpy.mock.calls[0] as [string, string, Button[]];
+    return { screen, title, message, buttons };
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockRecipesState.current = [{ ...mockRecipeBase }];
+    mockPlanState.source = 'self_built';
+    mockPlanState.inPlan = new Set();
+  });
+  afterEach(() => alertSpy.mockRestore());
+
+  it('asks first, and deletes nothing until confirmed', () => {
+    const { title, message, buttons } = press();
+    expect(title).toBe('Delete Chicken Stir-fry?');
+    expect(message).toBe("This can't be undone.");
+    expect(buttons.map((b) => b.text)).toEqual(['Cancel', 'Delete']);
+    expect(mockDeleteRecipe).not.toHaveBeenCalled();
+  });
+
+  it('deletes and goes back once confirmed', async () => {
+    const { buttons } = press();
+    buttons[1].onPress!();
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(mockDeleteRecipe).toHaveBeenCalledWith('r1');
+  });
+
+  it('says it also leaves a self-built plan and its shopping list', () => {
+    mockPlanState.inPlan = new Set(['r1']);
+    expect(press().message).toBe(
+      "It's in your current plan, so it will come out of the plan and the shopping list too. This can't be undone.");
+  });
+
+  it('says an imported plan stays as it is', () => {
+    mockPlanState.source = 'imported';
+    mockPlanState.inPlan = new Set(['r1']);
+    expect(press().message).toBe(
+      "It's in your current plan. The schedule and shopping list will stay as they are. This can't be undone.");
+  });
+
+  it('stays put and says so when the delete fails', async () => {
+    mockDeleteRecipe.mockRejectedValueOnce(new Error('locked'));
+    const { buttons } = press();
+    buttons[1].onPress!();
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Couldn't delete that recipe."));
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('offers a way back when the recipe is gone', () => {
+    mockRecipesState.current = [];
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Go back'));
+    expect(router.back).toHaveBeenCalled();
   });
 });

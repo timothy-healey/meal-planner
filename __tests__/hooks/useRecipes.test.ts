@@ -19,6 +19,11 @@ const mockRecipeRow = {
   created_at: '2026-05-24',
 };
 
+const mockReDerive = jest.fn();
+jest.mock('../../lib/plan/reDeriveActivePlan', () => ({
+  reDeriveActivePlan: (...a: unknown[]) => mockReDerive(...a),
+}));
+
 const mockStore = jest.fn();
 const mockDelete = jest.fn();
 jest.mock('../../lib/recipes/images', () => ({
@@ -215,6 +220,58 @@ describe('useRecipes.updateServings', () => {
         ['r1'],
       );
       expect(mockDelete).toHaveBeenCalledWith('r1-old.jpg');
+      expect(mockBumpPlanVersion).toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteRecipe', () => {
+    const sqlCalls = () => mockDb.runAsync.mock.calls.map((c) => String(c[0]).replace(/\s+/g, ' ').trim());
+
+    beforeEach(() => {
+      mockDb.getFirstAsync.mockReset().mockResolvedValue({ image_file: 'r1-old.jpg' });
+      mockDelete.mockReset().mockResolvedValue(undefined);
+      mockReDerive.mockReset().mockResolvedValue(undefined);
+    });
+
+    it('deletes the recipe, takes it out of the active plan only, and re-derives the list', async () => {
+      const { result } = renderHook(() => useRecipes());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => { await result.current.deleteRecipe('r1'); });
+
+      expect(sqlCalls()).toEqual([
+        'BEGIN',
+        'DELETE FROM plan_recipes WHERE recipe_id = ? AND plan_id IN (SELECT id FROM weekly_plans WHERE is_active = 1)',
+        'DELETE FROM recipes WHERE id = ?',
+        'COMMIT',
+      ]);
+      expect(mockReDerive).toHaveBeenCalledWith(mockDb);
+      expect(mockDelete).toHaveBeenCalledWith('r1-old.jpg');
+      expect(mockBumpPlanVersion).toHaveBeenCalled();
+    });
+
+    it('rolls back and keeps the photo when anything fails', async () => {
+      mockReDerive.mockRejectedValue(new Error('db'));
+      const { result } = renderHook(() => useRecipes());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => {
+        await expect(result.current.deleteRecipe('r1')).rejects.toThrow('db');
+      });
+
+      expect(sqlCalls()).toContain('ROLLBACK');
+      expect(sqlCalls()).not.toContain('COMMIT');
+      expect(mockDelete).not.toHaveBeenCalled();
+      expect(mockBumpPlanVersion).not.toHaveBeenCalled();
+    });
+
+    it('still succeeds when only the photo file could not be deleted', async () => {
+      mockDelete.mockRejectedValue(new Error('busy'));
+      const { result } = renderHook(() => useRecipes());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => { await result.current.deleteRecipe('r1'); });
+
       expect(mockBumpPlanVersion).toHaveBeenCalled();
     });
   });
