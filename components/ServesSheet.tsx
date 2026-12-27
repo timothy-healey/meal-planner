@@ -13,8 +13,6 @@ interface Props {
   servings: number;
   /** Per-serve calories at the current `servings`, or null when the recipe has none. */
   caloriesPerServe: number | null;
-  /** Mirrors the header's `~` prefix when the macro rollup is partial. */
-  isApproximate: boolean;
   onSave: (servings: number) => void;
   onClose: () => void;
 }
@@ -23,7 +21,6 @@ export function ServesSheet({
   visible,
   servings,
   caloriesPerServe,
-  isApproximate,
   onSave,
   onClose,
 }: Props) {
@@ -111,7 +108,7 @@ export function ServesSheet({
 
           {preview != null && (
             <AppText weight="bold" color="orange" size="md" style={styles.preview}>
-              {`${isApproximate ? '~' : ''}${preview} kcal per serve`}
+              {`${preview} kcal per serve`}
             </AppText>
           )}
 

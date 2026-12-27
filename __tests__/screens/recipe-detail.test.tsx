@@ -52,6 +52,9 @@ jest.mock('../../hooks/useInPlanRecipes', () => ({
   useInPlanRecipes: () => mockPlanState.inPlan,
 }));
 
+const mockAddToPlan = { ready: true, inPlan: new Set<string>(), totalServes: 0, add: jest.fn(), remove: jest.fn() };
+jest.mock('../../hooks/useAddToPlan', () => ({ useAddToPlan: () => mockAddToPlan }));
+
 jest.mock('../../hooks/useProducts', () => ({
   useProducts: () => ({
     upsert: mockUpsert,
@@ -114,6 +117,31 @@ import RecipeDetailScreen from '../../app/recipe/[id]';
 function setNotes(notes: string | null) {
   mockRecipesState.current = [{ ...mockRecipeBase, notes }];
 }
+
+describe('RecipeDetailScreen — add to plan', () => {
+  afterEach(() => { mockAddToPlan.inPlan = new Set(); mockAddToPlan.ready = true; });
+
+  it('adds the recipe being read', () => {
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Add to plan'));
+    expect(mockAddToPlan.add).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1', servings: 3 }));
+  });
+
+  it("says when it's in the plan, and can take it out", () => {
+    mockAddToPlan.inPlan = new Set(['r1']);
+    const { getByText, getByLabelText, queryByLabelText } = render(<RecipeDetailScreen />);
+    expect(getByText('In your plan')).toBeTruthy();
+    expect(queryByLabelText('Add to plan')).toBeNull();
+    fireEvent.press(getByLabelText('Remove from plan'));
+    expect(mockAddToPlan.remove).toHaveBeenCalledWith('r1');
+  });
+
+  it('offers nothing until the plan has been read', () => {
+    mockAddToPlan.ready = false;
+    const { queryByLabelText } = render(<RecipeDetailScreen />);
+    expect(queryByLabelText('Add to plan')).toBeNull();
+  });
+});
 
 describe('RecipeDetailScreen — notes', () => {
   beforeEach(() => {
@@ -221,12 +249,12 @@ describe('RecipeDetailScreen — copy recipe', () => {
     await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalled());
     const text: string = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0];
     // 600g chicken @ 165cal/100g across 3 servings = 330cal/serve.
-    // Only one ingredient, fully linked → isPartial = false (no `~`).
+    // Only one ingredient, fully linked so the total is used.
     expect(text).toMatch(/\| 330 kcal \| P 62g \| C 0g \| F 7g \|/);
     expect(text).not.toContain('~');
   });
 
-  it('marks every macro with ~ when rollup is partial', async () => {
+  it("keeps the recipe's own numbers, everywhere, until every ingredient has nutrition", async () => {
     mockRecipesState.current = [{
       ...mockRecipeBase,
       ingredients: [
@@ -241,14 +269,19 @@ describe('RecipeDetailScreen — copy recipe', () => {
         cal_per_basis: 165, protein_per_basis: 31, carbs_per_basis: 0, fat_per_basis: 3.6,
         updated_at: '2026-05-24',
       },
-      // broccoli intentionally unlinked → isPartial = true
+      // broccoli intentionally unlinked
     });
-    const { getByLabelText } = render(<RecipeDetailScreen />);
+    const { getByLabelText, getByText } = render(<RecipeDetailScreen />);
     await flushLinks();
     fireEvent.press(getByLabelText('Copy recipe to clipboard'));
     await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalled());
     const text: string = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0];
-    expect(text).toMatch(/\| ~330 kcal \| P ~62g \| C ~0g \| F ~7g \|/);
+    expect(text).toMatch(/Serves 3 \| 480 kcal \| P 38g \| stir-fry/);
+    // The tagged ingredient still shows its own numbers.
+    expect(text).toContain('Chicken | 990 kcal');
+    expect(getByText('480 kcal')).toBeTruthy();
+    fireEvent.press(getByLabelText('Edit serves, currently 3'));
+    expect(getByText('480 kcal per serve')).toBeTruthy();
   });
 
   it('appends a Notes: block when notes are present', async () => {

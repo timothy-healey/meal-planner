@@ -15,20 +15,28 @@ const recipe = (ingredients: Ingredient[]) => ({
 describe('macrosPerServe', () => {
   it("uses the recipe's own numbers when no ingredient has nutrition", () => {
     expect(macrosPerServe(recipe([plain]), new Map())).toEqual({
-      cal: 660, protein_g: 34, carbs_g: null, fat_g: null, isPartial: false,
+      cal: 660, protein_g: 34, carbs_g: null, fat_g: null,
     });
   });
 
-  it('uses ingredient nutrition when there is any, matching the recipe page', () => {
+  it('uses ingredient nutrition once they all have it, matching the recipe page', () => {
     const page = rollupMacros([tagged], { 0: beef }, 4)!.perServe;
     expect(macrosPerServe(recipe([tagged]), new Map([['p1', beef]]))).toEqual({
       cal: Math.round(page.cal), protein_g: Math.round(page.protein_g),
-      carbs_g: Math.round(page.carbs_g), fat_g: Math.round(page.fat_g), isPartial: false,
+      carbs_g: Math.round(page.carbs_g), fat_g: Math.round(page.fat_g),
     });
   });
 
-  it('marks the totals partial while some ingredients lack nutrition', () => {
-    expect(macrosPerServe(recipe([tagged, plain]), new Map([['p1', beef]])).isPartial).toBe(true);
+  it("keeps the recipe's own numbers until every ingredient has nutrition", () => {
+    expect(macrosPerServe(recipe([tagged, plain]), new Map([['p1', beef]]))).toEqual({
+      cal: 660, protein_g: 34, carbs_g: null, fat_g: null,
+    });
+  });
+
+  it('uses the total when only salt is left blank', () => {
+    const salt = { ...plain, item: 'Salt', amount: { kind: 'note' as const, text: 'to taste' } };
+    expect(macrosPerServe(recipe([tagged, salt]), new Map([['p1', beef]])))
+      .toEqual(macrosPerServe(recipe([tagged]), new Map([['p1', beef]])));
   });
 
   it('ignores a link to a product that is gone', () => {

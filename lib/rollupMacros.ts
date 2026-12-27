@@ -1,4 +1,5 @@
 import { amountMultiplier } from './amount';
+import { isNegligible } from './recipes/negligible';
 import type { ProductRow } from '../types/db';
 import type { Ingredient } from '../meal_plan.types';
 
@@ -11,6 +12,7 @@ export interface MacroTotals {
 
 export interface RollupResult {
   perServe: MacroTotals;
+  /** An ingredient that matters has no nutrition. Blank salt, spices and the like don't count. */
   isPartial: boolean;
   contributions: Record<number, MacroTotals>;
 }
@@ -26,13 +28,15 @@ export function rollupMacros(
   let totalProtein = 0;
   let totalCarbs = 0;
   let totalFat = 0;
-  let linked = 0;
+  let missing = false;
   const contributions: Record<number, MacroTotals> = {};
 
   for (let i = 0; i < ingredients.length; i++) {
     const entry = links[i];
-    if (!entry) continue;
-    linked++;
+    if (!entry) {
+      if (!isNegligible(ingredients[i])) missing = true;
+      continue;
+    }
 
     const multiplier = amountMultiplier(ingredients[i].amount, entry.basis);
 
@@ -58,7 +62,7 @@ export function rollupMacros(
       carbs_g: totalCarbs / s,
       fat_g: totalFat / s,
     },
-    isPartial: linked < ingredients.length,
+    isPartial: missing,
     contributions,
   };
 }

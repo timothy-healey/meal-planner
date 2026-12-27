@@ -31,15 +31,14 @@ const MIN_SERVES = 1;
 const COMMIT_DELAY_MS = 400;
 
 function MacroLine({ macros }: { macros: MacrosPerServe }) {
-  const approx = macros.isPartial ? '~' : '';
   const rest = [
-    `${approx}${macros.protein_g}g protein`,
-    ...(macros.carbs_g !== null ? [`${approx}${macros.carbs_g}g carbs`] : []),
-    ...(macros.fat_g !== null ? [`${approx}${macros.fat_g}g fat`] : []),
+    `${macros.protein_g}g protein`,
+    ...(macros.carbs_g !== null ? [`${macros.carbs_g}g carbs`] : []),
+    ...(macros.fat_g !== null ? [`${macros.fat_g}g fat`] : []),
   ].join(' · ');
   return (
     <AppText weight="semibold" size="xs" color="textSecondary">
-      <AppText weight="semibold" size="xs" color="orange">{`${approx}${macros.cal} cal`}</AppText>
+      <AppText weight="semibold" size="xs" color="orange">{`${macros.cal} cal`}</AppText>
       {` · ${rest} per serve`}
     </AppText>
   );

@@ -119,6 +119,33 @@ describe('usePlanRecipes', () => {
     expect(reDeriveActivePlan).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a recipe already in the plan alone, keeping its serves', async () => {
+    mockDb.getAllAsync.mockResolvedValue([
+      { id: 'pr1', plan_id: 'p1', recipe_id: 'r1', target_serves: 9, sort_order: 0 },
+    ]);
+    const result = await mounted();
+    await act(async () => { await result.current.addRecipe('r1', 4); });
+    expect(mockDb.runAsync).not.toHaveBeenCalled();
+  });
+
+  it('finishes one edit, list rebuild included, before starting the next', async () => {
+    const order: string[] = [];
+    mockDb.runAsync.mockImplementation(async (_sql: string, p: unknown[]) => { order.push(`write ${p[2]}`); });
+    (reDeriveActivePlan as jest.Mock).mockImplementation(async () => {
+      order.push('rebuild starts');
+      await new Promise((r) => setTimeout(r, 5));
+      order.push('rebuild ends');
+    });
+    const result = await mounted();
+    await act(async () => {
+      await Promise.all([result.current.addRecipe('r1', 4), result.current.addRecipe('r2', 4)]);
+    });
+    expect(order).toEqual([
+      'write r1', 'rebuild starts', 'rebuild ends', 'write r2', 'rebuild starts', 'rebuild ends',
+    ]);
+    (reDeriveActivePlan as jest.Mock).mockReset().mockResolvedValue(undefined);
+  });
+
   it('does nothing when adding an empty list', async () => {
     const result = await mounted();
     await act(async () => { await result.current.addRecipes([]); });
