@@ -115,7 +115,8 @@ export default function RecipeDetailScreen() {
   const creator = recipe.creator?.trim();
   const sourceText = `${creator ? `${creator.startsWith('@') ? creator : `@${creator}`} · ` : ''}Open original`;
   const rollup = rollupMacros(recipe.ingredients, links, recipe.servings);
-  const prefix = rollup?.isPartial ? '~' : '';
+  // As in `macrosPerServe`: a part total can be far too low, so it never stands in for the recipe's own numbers.
+  const totals = rollup && !rollup.isPartial ? rollup.perServe : null;
 
   const editingIngredient =
     sheet?.mode === 'edit' ? recipe.ingredients[sheet.index] ?? null : null;
@@ -247,8 +248,8 @@ export default function RecipeDetailScreen() {
   }
 
   const handleCopy = async () => {
-    const macroStr = rollup
-      ? `Serves ${recipe.servings} | ${prefix}${Math.round(rollup.perServe.cal)} kcal | P ${prefix}${Math.round(rollup.perServe.protein_g)}g | C ${prefix}${Math.round(rollup.perServe.carbs_g)}g | F ${prefix}${Math.round(rollup.perServe.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
+    const macroStr = totals
+      ? `Serves ${recipe.servings} | ${Math.round(totals.cal)} kcal | P ${Math.round(totals.protein_g)}g | C ${Math.round(totals.carbs_g)}g | F ${Math.round(totals.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
       : `Serves ${recipe.servings} | ${recipe.calories_per_serve} kcal | P ${recipe.protein_per_serve_g}g | ${recipe.cook_method} | ${timeLabel}`;
 
     const trimmedNotes = recipe.notes?.trim();
@@ -346,26 +347,26 @@ export default function RecipeDetailScreen() {
             <AppText weight="regular" color="onGreenSubtle" size="xs">{caveat}</AppText>
           ) : null}
           <View style={styles.pillRow}>
-            {rollup ? (
+            {totals ? (
               <>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    {prefix}{Math.round(rollup.perServe.cal)} kcal
+                    {Math.round(totals.cal)} kcal
                   </AppText>
                 </View>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    P {prefix}{Math.round(rollup.perServe.protein_g)}g
+                    P {Math.round(totals.protein_g)}g
                   </AppText>
                 </View>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    C {prefix}{Math.round(rollup.perServe.carbs_g)}g
+                    C {Math.round(totals.carbs_g)}g
                   </AppText>
                 </View>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    F {prefix}{Math.round(rollup.perServe.fat_g)}g
+                    F {Math.round(totals.fat_g)}g
                   </AppText>
                 </View>
               </>
@@ -518,8 +519,7 @@ export default function RecipeDetailScreen() {
       <ServesSheet
         visible={servesSheetVisible}
         servings={recipe.servings}
-        caloriesPerServe={rollup ? rollup.perServe.cal : recipe.calories_per_serve}
-        isApproximate={rollup?.isPartial ?? false}
+        caloriesPerServe={totals ? totals.cal : recipe.calories_per_serve}
         onSave={handleServesSave}
         onClose={() => setServesSheetVisible(false)}
       />

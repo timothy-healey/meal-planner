@@ -8,7 +8,6 @@ function renderSheet(props: Partial<React.ComponentProps<typeof ServesSheet>> = 
       visible={true}
       servings={3}
       caloriesPerServe={480}
-      isApproximate={false}
       onSave={jest.fn()}
       onClose={jest.fn()}
       {...props}
@@ -54,11 +53,6 @@ describe('ServesSheet', () => {
     expect(getByText('240 kcal per serve')).toBeTruthy();
   });
 
-  it('marks the preview approximate when the rollup is partial', () => {
-    const { getByText } = renderSheet({ isApproximate: true });
-    expect(getByText('~480 kcal per serve')).toBeTruthy();
-  });
-
   it('omits the preview when there are no calories to show', () => {
     const { queryByText } = renderSheet({ caloriesPerServe: null });
     expect(queryByText(/kcal per serve/)).toBeNull();
@@ -90,7 +84,6 @@ describe('ServesSheet', () => {
         visible={false}
         servings={3}
         caloriesPerServe={480}
-        isApproximate={false}
         onSave={jest.fn()}
         onClose={jest.fn()}
       />
@@ -100,7 +93,6 @@ describe('ServesSheet', () => {
         visible={true}
         servings={3}
         caloriesPerServe={480}
-        isApproximate={false}
         onSave={jest.fn()}
         onClose={jest.fn()}
       />

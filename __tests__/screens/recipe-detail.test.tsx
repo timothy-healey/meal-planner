@@ -249,12 +249,12 @@ describe('RecipeDetailScreen — copy recipe', () => {
     await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalled());
     const text: string = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0];
     // 600g chicken @ 165cal/100g across 3 servings = 330cal/serve.
-    // Only one ingredient, fully linked → isPartial = false (no `~`).
+    // Only one ingredient, fully linked so the total is used.
     expect(text).toMatch(/\| 330 kcal \| P 62g \| C 0g \| F 7g \|/);
     expect(text).not.toContain('~');
   });
 
-  it('marks every macro with ~ when rollup is partial', async () => {
+  it("keeps the recipe's own numbers, everywhere, until every ingredient has nutrition", async () => {
     mockRecipesState.current = [{
       ...mockRecipeBase,
       ingredients: [
@@ -269,14 +269,19 @@ describe('RecipeDetailScreen — copy recipe', () => {
         cal_per_basis: 165, protein_per_basis: 31, carbs_per_basis: 0, fat_per_basis: 3.6,
         updated_at: '2026-05-24',
       },
-      // broccoli intentionally unlinked → isPartial = true
+      // broccoli intentionally unlinked
     });
-    const { getByLabelText } = render(<RecipeDetailScreen />);
+    const { getByLabelText, getByText } = render(<RecipeDetailScreen />);
     await flushLinks();
     fireEvent.press(getByLabelText('Copy recipe to clipboard'));
     await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalled());
     const text: string = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0];
-    expect(text).toMatch(/\| ~330 kcal \| P ~62g \| C ~0g \| F ~7g \|/);
+    expect(text).toMatch(/Serves 3 \| 480 kcal \| P 38g \| stir-fry/);
+    // The tagged ingredient still shows its own numbers.
+    expect(text).toContain('Chicken | 990 kcal');
+    expect(getByText('480 kcal')).toBeTruthy();
+    fireEvent.press(getByLabelText('Edit serves, currently 3'));
+    expect(getByText('480 kcal per serve')).toBeTruthy();
   });
 
   it('appends a Notes: block when notes are present', async () => {

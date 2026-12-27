@@ -33,6 +33,12 @@ describe('macrosPerServe', () => {
     });
   });
 
+  it('uses the total when only salt is left blank', () => {
+    const salt = { ...plain, item: 'Salt', amount: { kind: 'note' as const, text: 'to taste' } };
+    expect(macrosPerServe(recipe([tagged, salt]), new Map([['p1', beef]])))
+      .toEqual(macrosPerServe(recipe([tagged]), new Map([['p1', beef]])));
+  });
+
   it('ignores a link to a product that is gone', () => {
     expect(macrosPerServe(recipe([tagged]), new Map()).cal).toBe(660);
   });

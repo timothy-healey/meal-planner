@@ -5,7 +5,7 @@ import type { Ingredient } from '../../meal_plan.types';
 export interface MacrosPerServe {
   cal: number;
   protein_g: number;
-  /** Known only once every ingredient carries nutrition. */
+  /** Known only once every ingredient that matters carries nutrition. */
   carbs_g: number | null;
   fat_g: number | null;
 }
@@ -18,7 +18,7 @@ interface RecipeMacros {
 }
 
 /**
- * Ingredient nutrition once every ingredient has it, else the recipe's own numbers. A part total
+ * Ingredient nutrition once every ingredient that matters has it, else the recipe's own numbers. A part total
  * can be wildly low: tag only the vegetables and a 650 cal salmon dinner reads as 36.
  */
 export function macrosPerServe(recipe: RecipeMacros, products: Map<string, ProductRow>): MacrosPerServe {
