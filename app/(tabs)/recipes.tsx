@@ -1,17 +1,17 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { BatchPlanBanner } from "../../components/BatchPlanBanner";
 import { RecipeCard } from "../../components/RecipeCard";
 import { AppText } from "../../components/ui/AppText";
 import { GreenHeader } from "../../components/ui/GreenHeader";
+import { HeaderAction } from "../../components/ui/HeaderAction";
 import { Row } from "../../components/ui/Row";
 import { CategoryHeader } from "../../components/ui/CategoryHeader";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { RecipesSkeleton } from "../../components/ui/RecipesSkeleton";
-import { colors, radius, spacing } from "../../constants/tokens";
+import { colors, spacing } from "../../constants/tokens";
 import { usePlan } from "../../hooks/usePlan";
 import { useRecipes } from "../../hooks/useRecipes";
 import { useInPlanRecipes } from "../../hooks/useInPlanRecipes";
@@ -62,17 +62,12 @@ export default function RecipesScreen() {
       <GreenHeader>
         <Row justify="space-between" align="center">
           <AppText weight="extrabold" size="2xl" color="onGreen">Recipes</AppText>
-          <TouchableOpacity
+          <HeaderAction
+            label="Import recipes"
+            icon="book-outline"
             onPress={importRecipes}
             disabled={status.type === "loading"}
-            style={[styles.importBtn, status.type === "loading" && styles.importBtnBusy]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel="Import recipes"
-          >
-            <Ionicons name="book-outline" size={14} color={colors.onGreen} />
-            <AppText weight="bold" size="2xs" color="onGreen">Import recipes</AppText>
-          </TouchableOpacity>
+          />
         </Row>
       </GreenHeader>
       {status.type === "success" || status.type === "error" ? (
@@ -149,13 +144,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
   content: { paddingTop: spacing[2], paddingBottom: spacing[10] },
   emptyContainer: { flex: 1, backgroundColor: colors.cream },
-  importBtnBusy: { opacity: 0.5 },
-  importBtn: {
-    flexDirection: "row", alignItems: "center", gap: spacing[1],
-    backgroundColor: colors.headerPill,
-    paddingHorizontal: spacing[3], paddingVertical: spacing[2],
-    borderRadius: radius.full, minHeight: 44, justifyContent: "center",
-  },
   status: { paddingHorizontal: spacing[4], paddingTop: spacing[2] },
   group: { marginTop: spacing[4], paddingHorizontal: spacing[4] },
   cards: { gap: spacing[3], paddingTop: spacing[2] },

@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GreenHeader } from './ui/GreenHeader';
 import { AppText } from './ui/AppText';
+import { HeaderAction } from './ui/HeaderAction';
 import { Row } from './ui/Row';
 import { PlanRecipeList, type PlanRecipeEntryView } from './PlanRecipeList';
 import { RecipePickerSheet, type PickableRecipe } from './RecipePickerSheet';
@@ -16,7 +16,7 @@ import { planItemKeys, sharedItems, type SharedItems } from '../lib/plan/overlap
 import type { ProductItemName } from '../lib/catalog/itemKey';
 import { useShoppingItems } from '../hooks/useShoppingItems';
 import { usePlanVersion } from '../providers/DatabaseProvider';
-import { colors, radius, spacing } from '../constants/tokens';
+import { colors, spacing } from '../constants/tokens';
 
 interface Props {
   planId: string;
@@ -90,21 +90,15 @@ export function SelfBuiltPlanView({ planId }: Props) {
   return (
     <View style={styles.container}>
       <GreenHeader>
+        <AppText weight="bold" size="xs" color="onGreenSubtle">MY PLAN</AppText>
         <Row justify="space-between" align="center">
-          <View style={{ gap: spacing[1] }}>
-            <AppText weight="bold" size="xs" color="onGreenSubtle">MY PLAN</AppText>
-            <AppText weight="extrabold" size="2xl" color="onGreen">This week</AppText>
-          </View>
-          <TouchableOpacity
+          <AppText weight="extrabold" size="2xl" color="onGreen">This week</AppText>
+          <HeaderAction
+            label="New plan"
+            icon="add"
             onPress={buildPlan}
-            style={styles.newPlanBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole="button"
             accessibilityLabel="Start a new plan"
-          >
-            <Ionicons name="add" size={14} color={colors.onGreen} />
-            <AppText weight="bold" size="2xs" color="onGreen">New plan</AppText>
-          </TouchableOpacity>
+          />
         </Row>
       </GreenHeader>
 
@@ -144,12 +138,6 @@ export function SelfBuiltPlanView({ planId }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
-  newPlanBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
-    backgroundColor: colors.headerPill,
-    paddingHorizontal: spacing[3], paddingVertical: spacing[2],
-    borderRadius: radius.full, minHeight: 44, justifyContent: 'center',
-  },
   body: { flex: 1 },
   bodyContent: { paddingTop: spacing[3], gap: spacing[4] },
 });

@@ -12,7 +12,7 @@ export function GreenHeader({ children, style }: GreenHeaderProps) {
   return (
     <View style={{ backgroundColor: colors.green }}>
       <SafeAreaView edges={['top']}>
-        <View style={[{ paddingHorizontal: spacing[4], paddingBottom: spacing[3] }, style]}>
+        <View style={[{ paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[3] }, style]}>
           {children}
         </View>
       </SafeAreaView>

@@ -330,7 +330,9 @@ Three button languages cover the surface — match the role to the language.
 
 ### Green Header (signature surface)
 
-- Forest Pantry background that bleeds edge-to-edge under the system status bar via `SafeAreaView edges={['top']}`. 16px horizontal padding, 12px bottom padding.
+- Forest Pantry background that bleeds edge-to-edge under the system status bar via `SafeAreaView edges={['top']}`. 16px horizontal padding, 8px top and 12px bottom padding.
+- Header actions (`HeaderAction`) are plain text with an optional icon, level with the title and flush with the right margin. No background, so no side padding.
+- On the recipe page only the back link, title and note action stay fixed. The photo and stats scroll away, the photo shrinking and fading as it goes.
 - Contents: screen title (Display, On-Green Bright), an optional supporting line (Body, On-Green Mist), and small Header Pills (`rgba(28,69,60,0.25)`) for budget and count summaries.
 
 ### Progress Bar
