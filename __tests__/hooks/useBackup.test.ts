@@ -40,7 +40,11 @@ jest.mock('../../lib/plan/reDeriveActivePlan', () => ({
 }));
 
 const mockDb = { getAllAsync: jest.fn().mockResolvedValue([]), runAsync: jest.fn() };
-jest.mock('../../providers/DatabaseProvider', () => ({ useDb: () => mockDb }));
+jest.mock('../../providers/DatabaseProvider', () => ({
+  useDb: () => mockDb,
+  usePlanVersion: () => ({ planVersion: 0, bumpPlanVersion: mockBump }),
+}));
+const mockBump = jest.fn();
 
 /** Expo surfaces a user-dismissed picker as a CodedException, not a result flag. */
 function cancellation() {
@@ -371,6 +375,12 @@ describe('useBackup — restoring a pre-2.2 backup re-keys product lines', () =>
     (reDeriveActivePlan as jest.Mock).mockReset().mockImplementation(async () => {
       order.push('reDeriveActivePlan');
     });
+  });
+
+  it('tells the other screens to reload, or they keep showing the replaced plan', async () => {
+    mockBump.mockClear();
+    await restore({ backup_version: '2.0', recipes: [], weekly_plans: [] });
+    expect(mockBump).toHaveBeenCalledTimes(1);
   });
 
   async function restore(backup: object, onRestore?: () => void) {
