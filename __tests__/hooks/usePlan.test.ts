@@ -5,10 +5,11 @@ const mockDb = {
   getFirstAsync: jest.fn().mockResolvedValue(null),
   runAsync: jest.fn().mockResolvedValue(undefined),
 };
+let mockVersion = 0;
 const mockBump = jest.fn();
 jest.mock('../../providers/DatabaseProvider', () => ({
   useDb: () => mockDb,
-  usePlanVersion: () => ({ planVersion: 0, bumpPlanVersion: mockBump }),
+  usePlanVersion: () => ({ planVersion: mockVersion, bumpPlanVersion: mockBump }),
 }));
 
 async function mounted() {
@@ -21,6 +22,26 @@ function insertCall() {
   return mockDb.runAsync.mock.calls
     .find((c) => String(c[0]).includes('INSERT INTO weekly_plans'));
 }
+
+describe('usePlan reloads', () => {
+  it('is only loading the first time, not on every plan change', async () => {
+    // The Plan tab swaps to a skeleton while loading, so each saved edit blanked the page.
+    const seen: boolean[] = [];
+    const { rerender } = renderHook(() => {
+      const r = usePlan();
+      seen.push(r.loading);
+      return r;
+    });
+    await waitFor(() => expect(seen[seen.length - 1]).toBe(false));
+    seen.length = 0;
+    const reads = mockDb.getFirstAsync.mock.calls.length;
+    mockVersion = 1;
+    await act(async () => { rerender({}); });
+    expect(mockDb.getFirstAsync.mock.calls.length).toBe(reads + 1);
+    expect(seen).not.toContain(true);
+    mockVersion = 0;
+  });
+});
 
 describe('usePlan.createSelfBuiltPlan', () => {
   beforeEach(() => {

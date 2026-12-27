@@ -197,7 +197,7 @@ export function AddItemSheet({ visible, categories, onAdd, onSave, onClose, init
             </AppText>
             {categories.length === 0 ? (
               <AppText weight="regular" color="textSecondary" size="md" style={styles.noCategories}>
-                No categories yet — import a plan first
+                No categories yet
               </AppText>
             ) : (
               categories.map((cat) => {

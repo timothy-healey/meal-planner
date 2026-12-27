@@ -18,8 +18,9 @@ export function usePlan() {
   const [plan, setPlan] = useState<ActivePlan | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // `loading` covers the first read only. Later ones swap the plan in place, or every
+  // saved edit would blank the page.
   async function refresh() {
-    setLoading(true);
     const row = await db.getFirstAsync<WeeklyPlanRow>(
       'SELECT * FROM weekly_plans WHERE is_active = 1 LIMIT 1'
     );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 // Names prefixed with `mock` so babel-jest allows them in jest.mock factories
 // (only names matching /^mock/i — case-insensitive — are permitted as free vars
@@ -27,22 +27,31 @@ const mockSetMode = jest.fn().mockResolvedValue(undefined);
 
 // Mutable state read by the mock factories at call time. Tests mutate these
 // before calling render() to control what each render observes.
+const mockAddItem = jest.fn().mockResolvedValue(undefined);
+const mockRefreshPlan = jest.fn().mockResolvedValue(undefined);
+const mockReloadItems = jest.fn().mockResolvedValue(undefined);
+const mockCreatePlan = jest.fn().mockResolvedValue('new-plan');
 const mockState = {
+  noPlan: false,
   shopping: { items: [...mockUnchecked], loading: false } as { items: unknown[]; loading: boolean },
   mode: { mode: 'quick', activeStore: null } as { mode: 'quick' | 'review'; activeStore: { chain: string; branch: string } | null },
   purchase: { pendingRecords: [] as Array<{ price: number }> },
 };
 
 jest.mock('../../hooks/usePlan', () => ({
-  usePlan: () => ({ plan: { row: mockPlanRow }, loading: false }),
+  usePlan: () => ({
+    plan: mockState.noPlan ? null : { row: mockPlanRow }, loading: false,
+    refresh: mockRefreshPlan,
+    createSelfBuiltPlan: mockCreatePlan,
+  }),
 }));
 
 jest.mock('../../hooks/useShoppingItems', () => ({
   useShoppingItems: () => ({
     ...mockState.shopping,
-    reload: jest.fn(),
+    reload: mockReloadItems,
     toggleItem: jest.fn(),
-    addItem: jest.fn(),
+    addItem: mockAddItem,
     updateItem: jest.fn(),
     deleteItem: jest.fn(),
     deleteChecked: mockDeleteChecked,
@@ -123,6 +132,81 @@ function setState(opts: {
   const pending = opts.pending ?? 0;
   mockState.purchase.pendingRecords = Array.from({ length: pending }, (_, i) => ({ price: i + 1 }));
 }
+
+describe('ShopScreen — a load that never finishes', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockRefreshPlan.mockClear();
+    mockReloadItems.mockClear();
+    mockState.shopping.loading = true;
+  });
+  afterEach(() => {
+    mockState.shopping.loading = false;
+    jest.useRealTimers();
+  });
+
+  it('retries by itself, then offers to try again', () => {
+    const { getByLabelText, getByText, queryByText, rerender } = render(<ShopScreen />);
+    act(() => { jest.advanceTimersByTime(3000); });
+    expect(mockRefreshPlan).toHaveBeenCalledTimes(1);
+    expect(mockReloadItems).toHaveBeenCalledTimes(1);
+    expect(queryByText("Your list didn't load")).toBeNull();
+    act(() => { jest.advanceTimersByTime(3000); });
+    expect(getByText("Your list didn't load")).toBeTruthy();
+    fireEvent.press(getByLabelText('Try again'));
+    expect(mockReloadItems.mock.calls.length).toBeGreaterThan(1);
+    mockState.shopping.loading = false;
+    rerender(<ShopScreen />);
+    expect(queryByText("Your list didn't load")).toBeNull();
+  });
+
+  it('leaves a normal load alone', () => {
+    mockState.shopping.loading = false;
+    render(<ShopScreen />);
+    act(() => { jest.advanceTimersByTime(10000); });
+    expect(mockRefreshPlan).not.toHaveBeenCalled();
+  });
+});
+
+describe('ShopScreen — empty list', () => {
+  beforeEach(() => {
+    mockAddItem.mockClear();
+    mockCreatePlan.mockClear();
+    setState({});
+    mockState.shopping.items = [];
+  });
+  afterEach(() => { mockState.noPlan = false; });
+
+  function addMilk(screen: ReturnType<typeof render>) {
+    fireEvent.press(screen.getByLabelText('Add an item'));
+    fireEvent.changeText(screen.getByLabelText('Item name'), 'Milk');
+    fireEvent.press(screen.getByLabelText('Dairy & Fridge'));
+    fireEvent.press(screen.getByLabelText('Add to list'));
+  }
+
+  it('says the list is empty, and stops once there is something on it', () => {
+    const { getByText, rerender, queryByText } = render(<ShopScreen />);
+    expect(getByText('Your list is empty')).toBeTruthy();
+    mockState.shopping.items = [...mockUnchecked];
+    rerender(<ShopScreen />);
+    expect(queryByText('Your list is empty')).toBeNull();
+  });
+
+  it('can add an item, choosing from the standard categories', async () => {
+    addMilk(render(<ShopScreen />));
+    await waitFor(() => expect(mockAddItem).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Milk', category: 'Dairy & Fridge' }), 'plan-1'));
+    expect(mockCreatePlan).not.toHaveBeenCalled();
+  });
+
+  it('starts a plan to hold the item when there is none', async () => {
+    mockState.noPlan = true;
+    addMilk(render(<ShopScreen />));
+    await waitFor(() => expect(mockAddItem).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Milk' }), 'new-plan'));
+    expect(mockCreatePlan).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('ShopScreen — Clear basket CTA', () => {
   beforeEach(() => {

@@ -26,17 +26,20 @@ export function HeaderAction({ label, onPress, icon, accessibilityLabel, disable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
     >
-      {icon ? <Ionicons name={icon} size={16} color={colors.onGreen} /> : null}
-      <AppText weight="bold" size="sm" color="onGreen">{label}</AppText>
+      {icon ? <Ionicons name={icon} size={20} color={colors.onGreen} style={styles.icon} /> : null}
+      <AppText weight="bold" size="md" color="onGreen">{label}</AppText>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   action: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 44,
-    // The title's larger type sits a touch low in its line box; this puts the label level with it.
-    paddingTop: spacing[1],
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 44, minWidth: 44,
+    justifyContent: 'flex-end',
+    // Text sits low in its line box, more so at larger sizes. This puts the label level with the title.
+    paddingTop: 2,
   },
+  // Icons sit centred in theirs, so they need the same nudge down to match.
+  icon: { transform: [{ translateY: 2 }] },
   disabled: { opacity: 0.5 },
 });

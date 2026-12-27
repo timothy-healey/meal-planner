@@ -1,15 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, View, Pressable, ScrollView, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, View, Pressable, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from './ui/AppText';
+import { NoRecipeMatches, RecipeFilterBar } from './RecipeFilterBar';
 import { RecipeThumb } from './RecipeThumb';
 import { CategoryHeader } from './ui/CategoryHeader';
-import { searchRecipes } from '../lib/recipes/search';
+import { useRecipeFilters } from '../hooks/useRecipeFilters';
 import { completenessLabel } from '../lib/recipes/completeness';
 import type { RecipeCompleteness } from '../types/db';
 import type { Ingredient } from '../meal_plan.types';
 import type { SharedItems } from '../lib/plan/overlap';
-import { colors, font, radius, spacing } from '../constants/tokens';
+import { colors, radius, spacing } from '../constants/tokens';
 
 export interface PickableRecipe {
   id: string;
@@ -39,29 +40,35 @@ const SHARED_NAMES_SHOWN = 3;
 export function RecipePickerSheet({
   visible, recipes, alreadyInPlan, shared, onAdd, onClose,
 }: Props) {
-  const [query, setQuery] = useState('');
-  // Recipe ids in tap order; held here so it survives searching and clearing.
+  // No "This week" here: those recipes are already in the plan.
+  const filters = useRecipeFilters(recipes);
+  const { query, meal, protein, shown, searching, clear } = filters;
+
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+  }, [query, meal, protein]);
+
+  // Recipe ids in tap order; held here so it survives searching, filtering and clearing.
   const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {
     if (visible) {
       setSelected([]);
-      setQuery('');
+      clear();
     }
   }, [visible]);
 
-  const searching = query.trim().length > 0;
-  const results = useMemo(() => searchRecipes(recipes, query), [recipes, query]);
   const grouped = MEAL_ORDER
-    .map((meal) => ({ meal, items: results.filter((r) => r.meal_type === meal) }))
+    .map((meal) => ({ meal, items: shown.filter((r) => r.meal_type === meal) }))
     .filter((g) => g.items.length > 0);
 
   const sharesSection = useMemo(
-    () => recipes
+    () => shown
       .filter((r) => !alreadyInPlan.includes(r.id) && (shared[r.id]?.count ?? 0) >= SHARED_SECTION_MIN)
       .sort((a, b) => shared[b.id].count - shared[a.id].count || a.title.localeCompare(b.title))
       .slice(0, SHARED_SECTION_MAX),
-    [recipes, alreadyInPlan, shared],
+    [shown, alreadyInPlan, shared],
   );
 
   const toggle = (id: string) =>
@@ -161,30 +168,13 @@ export function RecipePickerSheet({
             </AppText>
           ) : (
             <>
-              <View style={styles.searchWrap}>
-                <Ionicons name="search" size={16} color={colors.textTertiary} style={{ marginRight: 6 }} />
-                <TextInput
-                  style={styles.searchInput}
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Search recipes or ingredients"
-                  placeholderTextColor={colors.textTertiary}
-                  accessibilityLabel="Search recipes or ingredients"
-                />
-                {query.length > 0 && (
-                  <TouchableOpacity onPress={() => setQuery('')} accessibilityLabel="Clear search">
-                    <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                )}
-              </View>
+              <RecipeFilterBar filters={filters} />
 
-              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                {results.length === 0 ? (
-                  <AppText weight="regular" size="md" color="textTertiary">
-                    {`No recipes match "${query.trim()}"`}
-                  </AppText>
+              <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                {shown.length === 0 ? (
+                  <NoRecipeMatches filters={filters} />
                 ) : searching ? (
-                  results.map((r) => renderRow(r))
+                  shown.map((r) => renderRow(r))
                 ) : (
                   <>
                     {sharesSection.length > 0 && (
@@ -247,16 +237,6 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, paddingHorizontal: spacing[3] },
   rowInPlan: { opacity: 0.45 },
-  searchWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.card, borderRadius: radius.full,
-    paddingHorizontal: spacing[3], minHeight: 40,
-    marginBottom: spacing[3],
-  },
-  searchInput: {
-    flex: 1, fontFamily: font.family.semibold, fontSize: font.size.md,
-    color: colors.textPrimary, padding: 0,
-  },
   footerBtn: {
     minHeight: 48, borderRadius: radius.full, backgroundColor: colors.green,
     alignItems: 'center', justifyContent: 'center', marginTop: spacing[2],

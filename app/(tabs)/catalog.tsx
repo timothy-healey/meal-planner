@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { View, ScrollView, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { GreenHeader } from '../../components/ui/GreenHeader';
 import { AppText } from '../../components/ui/AppText';
+import { SearchField } from '../../components/ui/SearchField';
 import { CatalogRow } from '../../components/CatalogRow';
 import { useCatalog } from '../../hooks/useCatalog';
 import { colors, font, radius, spacing } from '../../constants/tokens';
@@ -65,22 +65,12 @@ export default function CatalogScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing[6] }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.searchWrap}>
-          <Ionicons name="search" size={16} color={colors.textTertiary} style={{ marginRight: 6 }} />
-          <TextInput
-            style={styles.searchInput}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search products"
-            placeholderTextColor={colors.textTertiary}
-            accessibilityLabel="Search products"
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-            </TouchableOpacity>
-          )}
-        </View>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search products"
+          style={styles.search}
+        />
 
         {(liveCounts.missingNutrition + liveCounts.unused + liveCounts.duplicates === 0) ? (
           rows.length > 0 && (
@@ -168,16 +158,7 @@ function sectionLabelForChip(chip: ActiveChip): string {
 const styles = StyleSheet.create({
   outer: { flex: 1, backgroundColor: colors.cream },
   scroll: { flex: 1, paddingHorizontal: spacing[3] },
-  searchWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.card, borderRadius: radius.full,
-    paddingHorizontal: spacing[3], minHeight: 40,
-    marginBottom: spacing[3],
-  },
-  searchInput: {
-    flex: 1, fontFamily: font.family.semibold, fontSize: font.size.md,
-    color: colors.textPrimary, padding: 0,
-  },
+  search: { marginBottom: spacing[3] },
   cleanMsg: { textAlign: 'center', paddingVertical: spacing[3] },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginBottom: spacing[3] },
   chip: {

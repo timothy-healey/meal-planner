@@ -5,7 +5,7 @@ import { useShoppingItems } from './useShoppingItems';
 import { describeOutgoingWork } from '../lib/plan/replaceWarning';
 
 /** Sunday of the current week, as a local ISO date. */
-function thisSunday(): string {
+export function thisSunday(): string {
   const n = new Date();
   const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - n.getDay());
   const pad = (v: number) => String(v).padStart(2, '0');

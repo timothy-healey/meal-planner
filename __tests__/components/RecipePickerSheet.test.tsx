@@ -94,7 +94,53 @@ describe('RecipePickerSheet', () => {
   it('says when a search matches nothing', () => {
     const { getByText, getByLabelText } = renderSheet();
     fireEvent.changeText(getByLabelText('Search recipes or ingredients'), 'zzz');
-    expect(getByText('No recipes match "zzz"')).toBeTruthy();
+    expect(getByText('No recipes match "zzz".')).toBeTruthy();
+  });
+
+  describe('filters', () => {
+    const ing = (item: string) => [{ item, amount: { value: 1, unit: 'whole' } }] as unknown as PickableRecipe['ingredients'];
+    const lib = [
+      rec('a', 'Beef Pie', 'dinner', 4, { ingredients: ing('beef mince') }),
+      rec('b', 'Chicken Pie', 'dinner', 4, { ingredients: ing('chicken breast') }),
+      rec('c', 'Chicken Wrap', 'lunch', 2, { ingredients: ing('chicken breast') }),
+    ];
+
+    it('narrows by meal and protein together, keeping the selection', () => {
+      const { getByLabelText, getByText, queryByText } = renderSheet({ recipes: lib });
+      fireEvent.press(getByText('Beef Pie'));
+      fireEvent.press(getByLabelText('Meal: All meals'));
+      fireEvent.press(getByLabelText('Dinner'));
+      expect(queryByText('Chicken Wrap')).toBeNull();
+      fireEvent.press(getByLabelText('Protein: Any protein'));
+      fireEvent.press(getByLabelText('Chicken'));
+      expect(getByText('Chicken Pie')).toBeTruthy();
+      expect(queryByText('Beef Pie')).toBeNull();
+      expect(getByText('Add 1 recipe')).toBeTruthy();
+    });
+
+    it('filters the shares-items section too', () => {
+      const shared = { a: { count: 2, names: ['x', 'y'] }, c: { count: 2, names: ['x', 'y'] } };
+      const { getByLabelText, getAllByText, queryByText } = renderSheet({ recipes: lib, shared });
+      fireEvent.press(getByLabelText('Meal: All meals'));
+      fireEvent.press(getByLabelText('Lunch'));
+      expect(getAllByText('Chicken Wrap')).toHaveLength(2);
+      expect(queryByText('Beef Pie')).toBeNull();
+    });
+
+    it('offers no This week filter, as those cannot be picked', () => {
+      const { queryByLabelText } = renderSheet({ recipes: lib, alreadyInPlan: ['a'] });
+      expect(queryByLabelText('This week')).toBeNull();
+    });
+
+    it('clears the filters on reopen', () => {
+      const props = { recipes: lib, alreadyInPlan: [], shared: {}, onAdd: jest.fn(), onClose: jest.fn() };
+      const { getByLabelText, rerender } = renderSheet(props);
+      fireEvent.press(getByLabelText('Meal: All meals'));
+      fireEvent.press(getByLabelText('Lunch'));
+      rerender(<RecipePickerSheet visible={false} {...props} />);
+      rerender(<RecipePickerSheet visible {...props} />);
+      expect(getByLabelText('Meal: All meals')).toBeTruthy();
+    });
   });
 
   it('marks recipes already in the plan and does not toggle them', () => {

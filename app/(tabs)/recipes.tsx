@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { BatchPlanBanner } from "../../components/BatchPlanBanner";
@@ -16,6 +16,8 @@ import { usePlan } from "../../hooks/usePlan";
 import { useRecipes } from "../../hooks/useRecipes";
 import { useInPlanRecipes } from "../../hooks/useInPlanRecipes";
 import { useImportRecipes } from "../../hooks/useImportRecipes";
+import { useRecipeFilters } from "../../hooks/useRecipeFilters";
+import { NoRecipeMatches, RecipeFilterBar } from "../../components/RecipeFilterBar";
 
 // Dinner first — the batch-plan-led week. Snacks last because they're optional.
 const MEAL_TYPE_ORDER = ["dinner", "lunch", "breakfast", "snack"];
@@ -27,15 +29,21 @@ export default function RecipesScreen() {
   const inPlanIds = useInPlanRecipes(plan);
   const { importRecipes, status } = useImportRecipes();
 
-  const { batchSteps, allGroups } = useMemo(() => {
-    if (recipes.length === 0) return { batchSteps: [], allGroups: [] };
+  const filters = useRecipeFilters(recipes, inPlanIds);
+  const { query, meal, protein, thisWeek, shown, searching, filtering } = filters;
 
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+  }, [query, meal, protein, thisWeek]);
+
+  const allGroups = useMemo(() => {
     const groups = MEAL_TYPE_ORDER.flatMap((mealType) => {
-      const group = recipes.filter((r) => r.meal_type === mealType);
+      const group = shown.filter((r) => r.meal_type === mealType);
       return group.length > 0 ? [{ mealType, recipes: group }] : [];
     });
     const extraGroups = Object.entries(
-      recipes
+      shown
         .filter((r) => !KNOWN_MEAL_TYPES.has(r.meal_type))
         .reduce<Record<string, typeof recipes>>((acc, r) => {
           (acc[r.meal_type] = acc[r.meal_type] ?? []).push(r);
@@ -43,11 +51,9 @@ export default function RecipesScreen() {
         }, {}),
     ).map(([mealType, recs]) => ({ mealType, recipes: recs }));
 
-    return {
-      batchSteps: plan?.batchSteps ?? [],
-      allGroups: [...groups, ...extraGroups],
-    };
-  }, [plan, recipes]);
+    return [...groups, ...extraGroups];
+  }, [shown]);
+  const batchSteps = plan?.batchSteps ?? [];
 
   if (planLoading || recipesLoading) {
     return (
@@ -83,6 +89,15 @@ export default function RecipesScreen() {
     </>
   );
 
+  const renderCard = (recipe: (typeof recipes)[number]) => (
+    <RecipeCard
+      key={recipe.id}
+      recipe={recipe}
+      inPlan={inPlanIds.has(recipe.id)}
+      onPress={() => router.push(`/recipe/${recipe.id}`)}
+    />
+  );
+
   // The library is worth showing with no active plan — those recipes still
   // exist. Only a genuinely empty library gets the empty state.
   if (recipes.length === 0) {
@@ -103,18 +118,31 @@ export default function RecipesScreen() {
   return (
     <View style={styles.outerContainer}>
       {header}
+      <View style={styles.filters}>
+        <RecipeFilterBar filters={filters} />
+      </View>
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
-        {batchSteps.length > 0 && (
+        {shown.length === 0 && <NoRecipeMatches filters={filters} />}
+
+        {batchSteps.length > 0 && !filtering && (
           <BatchPlanBanner
             steps={batchSteps}
             onPress={() => router.push("/batch-plan")}
           />
         )}
 
-        {allGroups.map(({ mealType, recipes: groupRecipes }, groupIdx) => (
+        {/* Search results come best match first, so they aren't split by meal. */}
+        {searching ? (
+          <View style={[styles.group, styles.cards]}>
+            {shown.map(renderCard)}
+          </View>
+        ) : allGroups.map(({ mealType, recipes: groupRecipes }, groupIdx) => (
           <Animated.View
             key={mealType}
             entering={FadeIn.duration(180).delay(groupIdx * 40)}
@@ -122,14 +150,7 @@ export default function RecipesScreen() {
           >
             <CategoryHeader label={mealType} isOneoff={false} />
             <View style={styles.cards}>
-              {groupRecipes.map((recipe) => (
-                <RecipeCard
-                  key={recipe.id}
-                  recipe={recipe}
-                  inPlan={inPlanIds.has(recipe.id)}
-                  onPress={() => router.push(`/recipe/${recipe.id}`)}
-                />
-              ))}
+              {groupRecipes.map(renderCard)}
             </View>
           </Animated.View>
         ))}
@@ -145,6 +166,7 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing[2], paddingBottom: spacing[10] },
   emptyContainer: { flex: 1, backgroundColor: colors.cream },
   status: { paddingHorizontal: spacing[4], paddingTop: spacing[2] },
+  filters: { paddingTop: spacing[3], paddingHorizontal: spacing[4] },
   group: { marginTop: spacing[4], paddingHorizontal: spacing[4] },
   cards: { gap: spacing[3], paddingTop: spacing[2] },
 });

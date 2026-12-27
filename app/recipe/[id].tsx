@@ -283,7 +283,7 @@ export default function RecipeDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to Recipes"
           >
-            <AppText weight="bold" color="onGreenSubtle" size="sm">‹ Recipes</AppText>
+            <AppText weight="bold" color="onGreenSubtle" size="md">‹ Recipes</AppText>
           </TouchableOpacity>
           {/* Takes over once the full title has scrolled away. Hidden from screen readers: it repeats that title. */}
           <Animated.View
@@ -502,8 +502,8 @@ const styles = StyleSheet.create({
   notFound: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.cream },
   bar: { paddingBottom: 0 },
   // paddingTop matches HeaderAction, so all three sit on one line.
-  barTitle: { flex: 1, alignItems: 'center', paddingTop: spacing[1] },
-  backBtn: { minHeight: 44, justifyContent: 'center', paddingTop: spacing[1] },
+  barTitle: { flex: 1, alignItems: 'center', paddingTop: 2 },
+  backBtn: { minHeight: 44, justifyContent: 'center', paddingTop: 2 },
   hero: {
     backgroundColor: colors.green, gap: spacing[2],
     paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[4],
