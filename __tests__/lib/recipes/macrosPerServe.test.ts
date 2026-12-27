@@ -1,0 +1,37 @@
+import { macrosPerServe } from '../../../lib/recipes/macrosPerServe';
+import { rollupMacros } from '../../../lib/rollupMacros';
+import type { ProductRow } from '../../../types/db';
+import type { Ingredient } from '../../../meal_plan.types';
+
+const beef = {
+  id: 'p1', basis: '100g', cal_per_basis: 200, protein_per_basis: 20, carbs_per_basis: 5, fat_per_basis: 10,
+} as unknown as ProductRow;
+const tagged = { item: 'Beef', amount: { value: 400, unit: 'g' }, product_id: 'p1' } as unknown as Ingredient;
+const plain = { item: 'Onion', amount: { value: 1, unit: 'whole' } } as unknown as Ingredient;
+const recipe = (ingredients: Ingredient[]) => ({
+  ingredients, servings: 4, calories_per_serve: 660, protein_per_serve_g: 34,
+});
+
+describe('macrosPerServe', () => {
+  it("uses the recipe's own numbers when no ingredient has nutrition", () => {
+    expect(macrosPerServe(recipe([plain]), new Map())).toEqual({
+      cal: 660, protein_g: 34, carbs_g: null, fat_g: null, isPartial: false,
+    });
+  });
+
+  it('uses ingredient nutrition when there is any, matching the recipe page', () => {
+    const page = rollupMacros([tagged], { 0: beef }, 4)!.perServe;
+    expect(macrosPerServe(recipe([tagged]), new Map([['p1', beef]]))).toEqual({
+      cal: Math.round(page.cal), protein_g: Math.round(page.protein_g),
+      carbs_g: Math.round(page.carbs_g), fat_g: Math.round(page.fat_g), isPartial: false,
+    });
+  });
+
+  it('marks the totals partial while some ingredients lack nutrition', () => {
+    expect(macrosPerServe(recipe([tagged, plain]), new Map([['p1', beef]])).isPartial).toBe(true);
+  });
+
+  it('ignores a link to a product that is gone', () => {
+    expect(macrosPerServe(recipe([tagged]), new Map()).cal).toBe(660);
+  });
+});

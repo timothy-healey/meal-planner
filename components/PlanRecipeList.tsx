@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { AppText } from './ui/AppText';
 import { RecipeThumb } from './RecipeThumb';
 import { colors, radius, spacing } from '../constants/tokens';
+import type { MacrosPerServe } from '../lib/recipes/macrosPerServe';
 
 export interface PlanRecipeEntryView {
   recipeId: string;
@@ -13,6 +14,8 @@ export interface PlanRecipeEntryView {
   recipeServings: number | null;
   targetServes: number;
   imageFile: string | null;
+  /** null when the recipe is gone. */
+  macros: MacrosPerServe | null;
 }
 
 interface Props {
@@ -26,6 +29,21 @@ interface Props {
 
 const MIN_SERVES = 1;
 const COMMIT_DELAY_MS = 400;
+
+function MacroLine({ macros }: { macros: MacrosPerServe }) {
+  const approx = macros.isPartial ? '~' : '';
+  const rest = [
+    `${approx}${macros.protein_g}g protein`,
+    ...(macros.carbs_g !== null ? [`${approx}${macros.carbs_g}g carbs`] : []),
+    ...(macros.fat_g !== null ? [`${approx}${macros.fat_g}g fat`] : []),
+  ].join(' · ');
+  return (
+    <AppText weight="semibold" size="xs" color="textSecondary">
+      <AppText weight="semibold" size="xs" color="orange">{`${approx}${macros.cal} cal`}</AppText>
+      {` · ${rest} per serve`}
+    </AppText>
+  );
+}
 
 export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }: Props) {
   // Every commit runs a full read-compute-diff-write cycle. A stepper is built
@@ -91,13 +109,16 @@ export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }
                 >
                   {/* Truncate rather than wrap: a wrapping title pushes the
                       chevron along the last line and up against the ×. */}
-                  <AppText
-                    weight="bold" size="lg" color="textPrimary"
-                    style={styles.titleText} numberOfLines={1}
-                  >
-                    {entry.title}
-                  </AppText>
-                  <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+                  <View style={styles.titleLine}>
+                    <AppText
+                      weight="bold" size="lg" color="textPrimary"
+                      style={styles.titleText} numberOfLines={1}
+                    >
+                      {entry.title}
+                    </AppText>
+                    <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+                  </View>
+                  {entry.macros && <MacroLine macros={entry.macros} />}
                 </TouchableOpacity>
               )}
               {/* A real 44pt box, not hitSlop. hitSlop extended this target
@@ -189,9 +210,10 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { flex: 1, marginHorizontal: spacing[3] },
   titleLink: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    flex: 1, justifyContent: 'center', gap: 2,
     marginHorizontal: spacing[3], minHeight: 44,
   },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   // flexShrink lets the label give way so the chevron holds its place at the
   // end of the text rather than being pushed to the card edge.
   titleText: { flexShrink: 1 },

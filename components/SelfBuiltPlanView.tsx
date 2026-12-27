@@ -14,6 +14,8 @@ import { useBuildPlan } from '../hooks/useBuildPlan';
 import { useRecipes } from '../hooks/useRecipes';
 import { useProducts } from '../hooks/useProducts';
 import { planItemKeys, sharedItems, type SharedItems } from '../lib/plan/overlap';
+import { macrosPerServe } from '../lib/recipes/macrosPerServe';
+import type { ProductRow } from '../types/db';
 import type { ProductItemName } from '../lib/catalog/itemKey';
 import { useShoppingItems } from '../hooks/useShoppingItems';
 import { usePlanVersion } from '../providers/DatabaseProvider';
@@ -35,19 +37,20 @@ export function SelfBuiltPlanView({ planId }: Props) {
   // Products reload when the plan version bumps (tagging or renaming a product). If that
   // fails the hint just degrades: every ingredient falls back to its own name.
   const { planVersion } = usePlanVersion();
-  const [productNames, setProductNames] = useState<Map<string, string>>(() => new Map());
+  // null until the first read, so the macros don't change a moment after appearing.
+  const [products, setProducts] = useState<Map<string, ProductRow> | null>(null);
   useEffect(() => {
     let cancelled = false;
     getAll()
       .then((all) => {
-        if (!cancelled) setProductNames(new Map(all.map((p) => [p.id, p.item_name])));
+        if (!cancelled) setProducts(new Map(all.map((p) => [p.id, p])));
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setProducts((prev) => prev ?? new Map()); });
     return () => { cancelled = true; };
   }, [getAll, planVersion]);
   const productItemName = useMemo<ProductItemName>(
-    () => (id) => productNames.get(id) ?? null,
-    [productNames],
+    () => (id) => products?.get(id)?.item_name ?? null,
+    [products],
   );
 
   const entries = useMemo<PlanRecipeEntryView[]>(() => {
@@ -61,9 +64,10 @@ export function SelfBuiltPlanView({ planId }: Props) {
         recipeServings: recipe?.servings ?? null,
         targetServes: pr.target_serves,
         imageFile: recipe?.image_file ?? null,
+        macros: recipe ? macrosPerServe(recipe, products ?? new Map()) : null,
       };
     });
-  }, [rows, recipes]);
+  }, [rows, recipes, products]);
 
   const totalServes = entries.reduce((sum, e) => sum + e.targetServes, 0);
 
@@ -89,7 +93,7 @@ export function SelfBuiltPlanView({ planId }: Props) {
   }, [rows, recipes, productItemName]);
 
   // Until both are in, every row would read as a deleted recipe.
-  if (rowsLoading || recipesLoading) return <PlanSkeleton />;
+  if (rowsLoading || recipesLoading || !products) return <PlanSkeleton />;
 
   return (
     <View style={styles.container}>
