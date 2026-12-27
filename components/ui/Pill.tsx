@@ -14,9 +14,10 @@ interface PillProps {
   icon?: IoniconName;
   style?: ViewStyle;
   accessibilityLabel?: string;
+  disabled?: boolean;
 }
 
-export function Pill({ label, onPress, variant = 'white', icon, style, accessibilityLabel }: PillProps) {
+export function Pill({ label, onPress, variant = 'white', icon, style, accessibilityLabel, disabled }: PillProps) {
   const bg = variant === 'green' ? colors.green : colors.card;
   const textColor = variant === 'green' ? 'onGreen' as const : 'green' as const;
   const iconColor = variant === 'green' ? colors.onGreen : colors.green;
@@ -26,6 +27,8 @@ export function Pill({ label, onPress, variant = 'white', icon, style, accessibi
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
       }}
+      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled }}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
       style={[
@@ -39,6 +42,7 @@ export function Pill({ label, onPress, variant = 'white', icon, style, accessibi
           alignItems: 'center',
           ...shadow.pill,
         },
+        disabled ? { opacity: 0.5 } : null,
         style,
       ]}
     >

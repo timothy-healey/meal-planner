@@ -23,7 +23,14 @@
           "image": "./assets/images/splash-icon.png"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo for a recipe.",
+          "cameraPermission": "Take a photo of a recipe."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

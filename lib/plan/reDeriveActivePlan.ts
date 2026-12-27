@@ -3,7 +3,6 @@ import type { PlanRecipeRow, RecipeRow, WeeklyPlanRow } from '../../types/db';
 import type { Ingredient } from '../../meal_plan.types';
 import { buildLines, type PlanRecipeEntry } from './derive';
 import { applyDerivation } from './applyDerivation';
-import { ItemKey } from '../catalog/itemKey';
 import { normaliseItemName } from '../catalog/normalise';
 import { UNSORTED, toCategory, type Category } from './categories';
 
@@ -85,10 +84,7 @@ export async function reDeriveActivePlan(db: SQLiteDatabase): Promise<void> {
     // Learned, then history, then Unsorted.
     categoryFor: (key, name) =>
       byKey.get(key) ?? byName.get(normaliseItemName(name)) ?? UNSORTED,
-    displayNameFor: (key) => {
-      const id = ItemKey.productId(key);
-      return id ? (nameById.get(id) ?? null) : null;
-    },
+    productItemName: (id) => nameById.get(id) ?? null,
   });
 
   await applyDerivation(db, plan.id, lines);

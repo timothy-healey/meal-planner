@@ -4,7 +4,8 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDb } from '../providers/DatabaseProvider';
-import { runMigrations } from '../lib/db/migrations';
+import { runMigrations, rewriteProductKeys } from '../lib/db/migrations';
+import { reDeriveActivePlan } from '../lib/plan/reDeriveActivePlan';
 
 export type BackupStatus =
   | { type: 'idle' }
@@ -62,7 +63,7 @@ export function useBackup(onRestore?: () => void) {
     ]);
 
     return {
-      backup_version: '2.1',
+      backup_version: '2.2',
       exported_at: new Date().toISOString(),
       recipes,
       weekly_plans: plans,
@@ -223,7 +224,8 @@ export function useBackup(onRestore?: () => void) {
         ...insertRows('recipes', backup.recipes ?? [],
           ['id','title','meal_type','servings','calories_per_serve','protein_per_serve_g',
            'cook_method','prep_minutes','cook_minutes','ingredients_json','method_steps_json',
-           'is_favourite','source','notes','created_at']),
+           'is_favourite','source','notes','created_at',
+           'source_url','creator','completeness','image_file','image_source','image_url']),
         ...insertRows('plan_recipes', backup.plan_recipes ?? [],
           ['id','plan_id','recipe_id','target_serves','sort_order']),
         ...insertRows('item_category_map', backup.item_category_map ?? [],
@@ -248,14 +250,26 @@ export function useBackup(onRestore?: () => void) {
       for (const [sql, params] of inserts) {
         await db.runAsync(sql, params);
       }
+      // Backups before 2.2 carry `product:` item keys; the v8 migration has
+      // already run on this database, so re-key what was just restored.
+      await rewriteProductKeys(db);
 
       await db.runAsync('COMMIT');
-      setStatus({ type: 'success', message: 'Backup restored' });
-      onRestore?.();
     } catch {
       await db.runAsync('ROLLBACK');
       setStatus({ type: 'error', message: 'Restore failed — backup may be corrupt' });
+      return;
     }
+    // Rebuild the active plan's list against the new keys. The restore has
+    // committed, so a failure here does not undo it — the next edit to the
+    // plan re-derives anyway.
+    try {
+      await reDeriveActivePlan(db);
+    } catch (e) {
+      console.warn('Re-deriving the shopping list after restore failed', e);
+    }
+    setStatus({ type: 'success', message: 'Backup restored' });
+    onRestore?.();
   }, [db, onRestore]);
 
   return {

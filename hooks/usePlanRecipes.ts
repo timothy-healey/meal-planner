@@ -27,17 +27,26 @@ export function usePlanRecipes(planId: string | null) {
     bumpPlanVersion();
   }, [db, bumpPlanVersion]);
 
-  const addRecipe = useCallback(async (recipeId: string, targetServes: number) => {
-    if (!planId) return;
-    const sortOrder = rows.length > 0 ? Math.max(...rows.map((r) => r.sort_order)) + 1 : 0;
-    await db.runAsync(
-      `INSERT OR REPLACE INTO plan_recipes (id, plan_id, recipe_id, target_serves, sort_order)
-       VALUES (?, ?, ?, ?, ?)`,
-      [generateId(), planId, recipeId, Math.max(1, Math.round(targetServes)), sortOrder],
-    );
+  const addRecipes = useCallback(async (
+    picks: { recipeId: string; targetServes: number }[],
+  ) => {
+    if (!planId || picks.length === 0) return;
+    const first = rows.length > 0 ? Math.max(...rows.map((r) => r.sort_order)) + 1 : 0;
+    for (const [i, pick] of picks.entries()) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO plan_recipes (id, plan_id, recipe_id, target_serves, sort_order)
+         VALUES (?, ?, ?, ?, ?)`,
+        [generateId(), planId, pick.recipeId, Math.max(1, Math.round(pick.targetServes)), first + i],
+      );
+    }
     await load();
     await derivePlanList();
   }, [planId, rows, db, load, derivePlanList]);
+
+  const addRecipe = useCallback(
+    (recipeId: string, targetServes: number) => addRecipes([{ recipeId, targetServes }]),
+    [addRecipes],
+  );
 
   const setServes = useCallback(async (recipeId: string, targetServes: number) => {
     if (!planId) return;
@@ -59,5 +68,5 @@ export function usePlanRecipes(planId: string | null) {
     await derivePlanList();
   }, [planId, db, load, derivePlanList]);
 
-  return { rows, loading, addRecipe, setServes, removeRecipe, derivePlanList, reload: load };
+  return { rows, loading, addRecipe, addRecipes, setServes, removeRecipe, derivePlanList, reload: load };
 }

@@ -1,4 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Ingredient, LibraryRecipe } from '../meal_plan.types';
+import type { RecipeRow } from '../types/db';
+import { normaliseItemName } from './catalog/normalise';
 
 interface NutritionPayload {
   calories: number;
@@ -21,7 +24,41 @@ interface PurchaseEntry {
   nutrition?: NutritionPayload;
 }
 
-export async function buildClaudeContext(db: SQLiteDatabase, planId: string): Promise<string> {
+/** The library in recipe-library shape: no pictures, favourites or bookkeeping; unknown optionals left out. */
+function toLibraryRecipe(r: RecipeRow): LibraryRecipe {
+  const out: LibraryRecipe = {
+    id: r.id,
+    title: r.title,
+    meal_type: r.meal_type,
+    servings: r.servings,
+    calories_per_serve: r.calories_per_serve,
+    protein_per_serve_g: r.protein_per_serve_g,
+    cook_method: r.cook_method,
+    prep_minutes: r.prep_minutes,
+    cook_minutes: r.cook_minutes,
+    ingredients: JSON.parse(r.ingredients_json) as Ingredient[],
+    method_steps: JSON.parse(r.method_steps_json) as string[],
+  };
+  if (r.source_url) out.source_url = r.source_url;
+  if (r.creator) out.creator = r.creator;
+  if (r.completeness) out.completeness = r.completeness;
+  if (r.notes) out.notes = r.notes;
+  return out;
+}
+
+/** Distinct generic names, one per Catalog comparison key, keeping the first spelling seen, sorted by key. */
+function distinctItemNames(names: Iterable<string | null | undefined>): string[] {
+  const byKey = new Map<string, string>();
+  for (const raw of names) {
+    const name = raw?.trim();
+    if (!name) continue;
+    const key = normaliseItemName(name);
+    if (key && !byKey.has(key)) byKey.set(key, name);
+  }
+  return [...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, name]) => name);
+}
+
+export async function buildClaudeContext(db: SQLiteDatabase, planId: string | null): Promise<string> {
   const plan = await db.getFirstAsync<{ week_starting: string }>(
     'SELECT week_starting FROM weekly_plans WHERE id = ?',
     [planId]
@@ -124,9 +161,21 @@ export async function buildClaudeContext(db: SQLiteDatabase, planId: string): Pr
     entries.push(entry);
   }
 
+  const recipeRows = await db.getAllAsync<RecipeRow>('SELECT * FROM recipes ORDER BY title');
+  const recipes = recipeRows.map(toLibraryRecipe);
+  const productNames = await db.getAllAsync<{ item_name: string }>(
+    'SELECT DISTINCT item_name FROM products',
+  );
+  const item_names = distinctItemNames([
+    ...recipes.flatMap((r) => r.ingredients.map((i) => i.item_name)),
+    ...productNames.map((p) => p.item_name),
+  ]);
+
   return JSON.stringify({
     generated_at: new Date().toISOString().split('T')[0],
     week_starting: plan?.week_starting ?? '',
     purchases: entries,
+    item_names,
+    recipes,
   }, null, 2);
 }

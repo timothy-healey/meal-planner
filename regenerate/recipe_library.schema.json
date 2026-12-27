@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/recipe_library.schema.json",
+  "title": "Recipe Library",
+  "description": "A recipes-only file captured from saved Instagram reels. Optional fields are omitted when unknown; never write null.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "recipes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "recipes-1.0"
+    },
+    "kind": {
+      "type": "string",
+      "const": "recipe_library",
+      "description": "Required. The app uses it to tell a recipe library from a meal plan."
+    },
+    "recipes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "servings",
+          "meal_type",
+          "protein_per_serve_g",
+          "calories_per_serve",
+          "cook_method",
+          "prep_minutes",
+          "cook_minutes",
+          "ingredients",
+          "method_steps"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "Stable lowercase snake_case id. Reuse the same id for the same dish; a new dish gets a new id."
+          },
+          "image_slug": {
+            "type": "string",
+            "description": "Ignored by the app; allowed so meal-plan recipes can be pasted in unchanged."
+          },
+          "title": {
+            "type": "string"
+          },
+          "servings": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Always give a number above 0. Estimate if the source does not say, and flag it in completeness and notes."
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ]
+          },
+          "protein_per_serve_g": {
+            "type": "number",
+            "description": "Always give a number. Estimate if the source does not say, and flag it in completeness and notes."
+          },
+          "calories_per_serve": {
+            "type": "number",
+            "description": "Always give a number. Estimate if the source does not say, and flag it in completeness and notes."
+          },
+          "cook_method": {
+            "type": "string"
+          },
+          "prep_minutes": {
+            "type": "number",
+            "description": "Always give a number. Estimate if the source does not say, and flag it in completeness and notes."
+          },
+          "cook_minutes": {
+            "type": "number",
+            "description": "Always give a number. Estimate if the source does not say, and flag it in completeness and notes."
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "item",
+                "amount"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "description": "The ingredient as you would recognise it, with no prep: \"Spring onion\", not \"Spring onions, sliced\". Prep goes in the first method step, starting \"Prep:\"."
+                },
+                "item_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional. The generic name: lowercase, singular, no prep, no brand, no quantity (\"chicken breast\", \"spring onion\"). Reuse a name from `item_names` in the context export whenever one fits. Omit when unknown; never null."
+                },
+                "product_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional. Links the ingredient to a row in the app's products catalog. When set and resolvable, the app uses that product's nutrition for macro rollups. Omit when unknown."
+                },
+                "amount": {
+                  "description": "Structured amount. Use `measured` for canonical metric units, `custom` for cooking-speak units (cloves, slices, cans), `note` for unmeasured (to taste, a pinch).",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "value",
+                        "unit"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "measured"
+                        },
+                        "value": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "unit": {
+                          "enum": [
+                            "g",
+                            "kg",
+                            "mL",
+                            "L",
+                            "unit"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "value",
+                        "unit"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "custom"
+                        },
+                        "value": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "note"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "method_steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered list of method steps for numbered display in the app"
+          },
+          "source_url": {
+            "type": "string",
+            "description": "Optional. Link to the reel or creator page. Omit when unknown; never null."
+          },
+          "creator": {
+            "type": "string",
+            "description": "Optional. The creator's handle, e.g. \"hermanathome\". Omit when unknown; never null."
+          },
+          "completeness": {
+            "type": "string",
+            "enum": [
+              "full",
+              "creator_site",
+              "method_filled",
+              "amounts_missing",
+              "amounts_estimated",
+              "incomplete"
+            ],
+            "description": "Optional. How complete the capture is. See HOW_TO_CAPTURE_RECIPES.md. Omit when unknown; never null."
+          },
+          "image_url": {
+            "type": "string",
+            "description": "Optional. The reel's cover image URL. These expire within a day or two, so import soon. Omit when unknown; never null."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Optional. Capture notes, including what was estimated. Omit when empty; never null."
+          }
+        }
+      }
+    }
+  }
+}

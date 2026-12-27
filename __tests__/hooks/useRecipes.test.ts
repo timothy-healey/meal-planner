@@ -19,6 +19,13 @@ const mockRecipeRow = {
   created_at: '2026-05-24',
 };
 
+const mockStore = jest.fn();
+const mockDelete = jest.fn();
+jest.mock('../../lib/recipes/images', () => ({
+  storeRecipeImage: (...a: unknown[]) => mockStore(...a),
+  deleteRecipeImage: (...a: unknown[]) => mockDelete(...a),
+}));
+
 const mockBumpPlanVersion = jest.fn();
 const mockDb = {
   getAllAsync: jest.fn(),
@@ -160,5 +167,55 @@ describe('useRecipes.updateServings', () => {
       expect.any(String),
       [4, 480, 38, 'r1'],
     );
+  });
+
+  describe('pictures', () => {
+    beforeEach(() => {
+      mockStore.mockReset().mockResolvedValue('r1-new.jpg');
+      mockDelete.mockReset().mockResolvedValue(undefined);
+      mockDb.getFirstAsync.mockReset().mockResolvedValue({ image_file: 'r1-old.jpg' });
+    });
+
+    it('setImage stores the picture as the user\'s, deletes the old file and reloads', async () => {
+      const { result } = renderHook(() => useRecipes());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => { await result.current.setImage('r1', 'file:///picked.jpg'); });
+
+      expect(mockStore).toHaveBeenCalledWith('file:///picked.jpg', 'r1');
+      const [sql, params] = mockDb.runAsync.mock.calls[0];
+      expect(sql).toContain("image_source = 'user'");
+      expect(params).toEqual(['r1-new.jpg', 'r1']);
+      expect(mockDelete).toHaveBeenCalledWith('r1-old.jpg');
+      expect(mockBumpPlanVersion).toHaveBeenCalled();
+    });
+
+    it('setImage keeps the old file when the write fails, and drops the new one', async () => {
+      mockDb.runAsync.mockRejectedValue(new Error('db'));
+      const { result } = renderHook(() => useRecipes());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => {
+        await expect(result.current.setImage('r1', 'file:///picked.jpg')).rejects.toThrow('db');
+      });
+
+      expect(mockDelete).toHaveBeenCalledWith('r1-new.jpg');
+      expect(mockDelete).not.toHaveBeenCalledWith('r1-old.jpg');
+      expect(mockBumpPlanVersion).not.toHaveBeenCalled();
+    });
+
+    it('removeImage clears the file, source and url, and deletes the file', async () => {
+      const { result } = renderHook(() => useRecipes());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => { await result.current.removeImage('r1'); });
+
+      expect(mockDb.runAsync).toHaveBeenCalledWith(
+        'UPDATE recipes SET image_file = NULL, image_source = NULL, image_url = NULL WHERE id = ?',
+        ['r1'],
+      );
+      expect(mockDelete).toHaveBeenCalledWith('r1-old.jpg');
+      expect(mockBumpPlanVersion).toHaveBeenCalled();
+    });
   });
 });

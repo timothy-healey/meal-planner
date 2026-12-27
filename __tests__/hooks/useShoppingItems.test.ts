@@ -18,8 +18,10 @@ const mockDb = {
   getFirstAsync: jest.fn(),
 };
 
+const mockVersion = { current: 0 };
 jest.mock('../../providers/DatabaseProvider', () => ({
   useDb: () => mockDb,
+  usePlanVersion: () => ({ planVersion: mockVersion.current, bumpPlanVersion: jest.fn() }),
 }));
 
 describe('useShoppingItems.deleteChecked', () => {
@@ -122,5 +124,18 @@ describe('useShoppingItems category learning', () => {
         { ...edit('Meat & Poultry'), name: 'Beef mince (lean)' });
     });
     expect(learnCalls()[0][1][0]).toBe('name:beef mince');
+  });
+});
+
+describe('useShoppingItems reload', () => {
+  it('reloads when the plan changes elsewhere, such as recipes being added', async () => {
+    mockDb.getAllAsync.mockReset().mockResolvedValue(rows.slice(0, 1));
+    const { result, rerender } = renderHook(() => useShoppingItems(planId));
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    mockDb.getAllAsync.mockResolvedValue(rows);
+    mockVersion.current++;
+    rerender({});
+    await waitFor(() => expect(result.current.items).toHaveLength(3));
   });
 });

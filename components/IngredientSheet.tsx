@@ -40,6 +40,8 @@ interface Props {
   }) => void;
   onDelete?: () => void;
   onClose: () => void;
+  /** Hide the Generic name field where the Name already is the product's generic name (catalog). */
+  showGenericName?: boolean;
 }
 
 export function IngredientSheet({
@@ -50,8 +52,10 @@ export function IngredientSheet({
   onSave,
   onDelete,
   onClose,
+  showGenericName = true,
 }: Props) {
   const [name, setName] = useState("");
+  const [genericName, setGenericName] = useState("");
   const [amountValue, setAmountValue] = useState("");
   const [unit, setUnit] = useState<Unit>('g');
   const [customUnitMode, setCustomUnitMode] = useState(false);
@@ -96,6 +100,7 @@ export function IngredientSheet({
   useEffect(() => {
     if (!visible) return;
     setName(initialIngredient?.item ?? "");
+    setGenericName(existingEntry?.item_name || initialIngredient?.item_name || "");
 
     // Seed amount/unit/customUnit/note from initialIngredient
     if (initialIngredient) {
@@ -252,11 +257,13 @@ export function IngredientSheet({
       (brand.trim() !== "" || trimmedProductName !== "" ||
        cal !== "" || protein !== "" || carbs !== "" || fat !== "");
 
+    const trimmedGeneric = showGenericName ? genericName.trim() : "";
+
     const nutrition: ProductInput | null = hasNutritionInput
       ? {
           brand: brand.trim(),
           product_name: trimmedProductName,
-          item_name: trimmedName.toLowerCase(),
+          item_name: (trimmedGeneric || trimmedName).toLowerCase(),
           basis,
           cal_per_basis:     cal     ? parseFloat(cal)     : null,
           protein_per_basis: protein ? parseFloat(protein) : null,
@@ -266,7 +273,11 @@ export function IngredientSheet({
       : null;
 
     onSave({
-      ingredient: { item: trimmedName, amount },
+      ingredient: {
+        item: trimmedName,
+        ...(trimmedGeneric ? { item_name: trimmedGeneric } : {}),
+        amount,
+      },
       nutrition,
     });
     if (nutrition) invalidateSuggestions();
@@ -318,6 +329,22 @@ export function IngredientSheet({
               </TouchableOpacity>
             )}
           </View>
+
+          {showGenericName && (
+            <>
+          <TextInput
+            style={styles.genericInput}
+            value={genericName}
+            onChangeText={setGenericName}
+            placeholder="Generic name"
+            accessibilityLabel="Generic name"
+            placeholderTextColor={colors.textTertiary}
+          />
+          <AppText weight="medium" size="xs" color="textTertiary" style={styles.genericHint}>
+            What you'd buy, e.g. spring onion
+          </AppText>
+            </>
+          )}
 
           {!noteMode && (
           <View style={styles.amtRow}>
@@ -634,6 +661,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[2],
+    marginBottom: spacing[3],
+  },
+  genericInput: {
+    height: 44,
+    backgroundColor: colors.cream,
+    borderWidth: 1.5,
+    borderColor: colors.divider,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing[3] + 2,
+    paddingVertical: 0,
+    fontFamily: font.family.semibold,
+    fontSize: font.size.lg,
+    color: colors.textPrimary,
+  },
+  genericHint: {
+    marginTop: spacing[1],
     marginBottom: spacing[3],
   },
   nameInput: {

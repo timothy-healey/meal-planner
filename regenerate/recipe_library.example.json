@@ -1,0 +1,62 @@
+{
+  "schema_version": "recipes-1.0",
+  "kind": "recipe_library",
+  "recipes": [
+    {
+      "id": "lemon_chicken_traybake",
+      "title": "Lemon chicken traybake",
+      "meal_type": "dinner",
+      "servings": 4,
+      "calories_per_serve": 520,
+      "protein_per_serve_g": 42,
+      "cook_method": "oven",
+      "prep_minutes": 15,
+      "cook_minutes": 40,
+      "source_url": "https://www.instagram.com/reel/EXAMPLE1/",
+      "creator": "hermanathome",
+      "completeness": "full",
+      "image_url": "https://example.com/covers/lemon_chicken_traybake.jpg",
+      "ingredients": [
+        { "item": "Chicken thigh", "item_name": "chicken thigh", "amount": { "kind": "measured", "value": 800, "unit": "g" } },
+        { "item": "Potato", "item_name": "potato", "amount": { "kind": "measured", "value": 600, "unit": "g" } },
+        { "item": "Lemon", "item_name": "lemon", "amount": { "kind": "custom", "value": 2, "unit": "whole" } },
+        { "item": "Garlic", "item_name": "garlic", "amount": { "kind": "custom", "value": 4, "unit": "cloves" } },
+        { "item": "Olive oil", "item_name": "olive oil", "amount": { "kind": "measured", "value": 45, "unit": "mL" } },
+        { "item": "Salt", "item_name": "salt", "amount": { "kind": "note", "text": "to taste" } }
+      ],
+      "method_steps": [
+        "Prep: heat the oven to 200°C fan. Cut the potato into 3cm chunks, crush the garlic and juice one lemon, slice the other.",
+        "Toss the chicken, potato, garlic, lemon juice and olive oil in a large tray. Season with salt.",
+        "Tuck the lemon slices around the tray and roast for 40 minutes, turning once, until the chicken is golden and cooked through."
+      ]
+    },
+    {
+      "id": "spicy_peanut_noodles",
+      "title": "Spicy peanut noodles",
+      "meal_type": "lunch",
+      "servings": 2,
+      "calories_per_serve": 610,
+      "protein_per_serve_g": 24,
+      "cook_method": "stove",
+      "prep_minutes": 10,
+      "cook_minutes": 10,
+      "source_url": "https://www.instagram.com/reel/EXAMPLE2/",
+      "creator": "noodlequeen",
+      "completeness": "amounts_estimated",
+      "notes": "Reel showed no amounts. Quantities, serves, calories and protein are estimates; soy sauce amount unknown.",
+      "ingredients": [
+        { "item": "Egg noodles", "item_name": "egg noodles", "amount": { "kind": "measured", "value": 200, "unit": "g" } },
+        { "item": "Peanut butter", "item_name": "peanut butter", "amount": { "kind": "measured", "value": 60, "unit": "g" } },
+        { "item": "Soy sauce", "item_name": "soy sauce", "amount": { "kind": "note", "text": "amount unknown" } },
+        { "item": "Spring onion", "item_name": "spring onion", "amount": { "kind": "custom", "value": 3, "unit": "whole" } },
+        { "item": "Chilli flakes", "item_name": "chilli flakes", "amount": { "kind": "note", "text": "to taste" } }
+      ],
+      "method_steps": [
+        "Prep: slice the spring onion, keeping the green tops for serving.",
+        "Cook the noodles in boiling water for 4 minutes, then drain, keeping a splash of the water.",
+        "Whisk the peanut butter, soy sauce, chilli flakes and the splash of water into a sauce, then toss through the noodles.",
+        "Serve topped with the spring onion."
+      ]
+    }
+  ]
+}

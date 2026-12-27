@@ -88,6 +88,30 @@ describe('usePlanRecipes', () => {
     expect(insert?.[1][4]).toBe(2);
   });
 
+  it('adds several recipes with increasing sort order and one re-derivation', async () => {
+    const result = await mounted();
+    await act(async () => {
+      await result.current.addRecipes([
+        { recipeId: 'r1', targetServes: 4 },
+        { recipeId: 'r2', targetServes: 0 },
+        { recipeId: 'r3', targetServes: 2.6 },
+      ]);
+    });
+    const inserts = mockDb.runAsync.mock.calls
+      .filter((c) => String(c[0]).includes('INSERT OR REPLACE INTO plan_recipes'));
+    expect(inserts.map((c) => c[1][4])).toEqual([0, 1, 2]);
+    expect(inserts.map((c) => c[1][2])).toEqual(['r1', 'r2', 'r3']);
+    expect(inserts.map((c) => c[1][3])).toEqual([4, 1, 3]);
+    expect(reDeriveActivePlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing when adding an empty list', async () => {
+    const result = await mounted();
+    await act(async () => { await result.current.addRecipes([]); });
+    expect(mockDb.runAsync).not.toHaveBeenCalled();
+    expect(reDeriveActivePlan).not.toHaveBeenCalled();
+  });
+
   it('is inert without a plan', async () => {
     const result = await mounted(null);
     await act(async () => { await result.current.addRecipe('r1', 4); });

@@ -42,6 +42,16 @@ describe('EmptyState', () => {
     expect(queryByText('Build a plan')).toBeNull();
   });
 
+  it('disables Import recipes while a recipe import is running', () => {
+    const onImportRecipes = jest.fn();
+    const { getByLabelText } = render(
+      <EmptyState onImport={() => {}} onImportRecipes={onImportRecipes} importingRecipes />,
+    );
+    expect(getByLabelText('Import recipes').props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(getByLabelText('Import recipes'));
+    expect(onImportRecipes).not.toHaveBeenCalled();
+  });
+
   it('offers Build a plan alongside Import when a handler is supplied', () => {
     const onBuild = jest.fn();
     const { getByText } = render(<EmptyState onImport={() => {}} onBuild={onBuild} />);

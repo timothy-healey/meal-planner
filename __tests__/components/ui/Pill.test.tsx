@@ -9,6 +9,8 @@ jest.mock('expo-haptics', () => ({
 }));
 
 describe('Pill', () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it('fires light haptic on press', () => {
     const onPress = jest.fn();
     const { getByRole } = render(<Pill label="Save" onPress={onPress} />);
@@ -21,5 +23,13 @@ describe('Pill', () => {
     const { getByRole } = render(<Pill label="Save" onPress={onPress} />);
     fireEvent.press(getByRole('button'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores presses while disabled', () => {
+    const onPress = jest.fn();
+    const { getByRole } = render(<Pill label="Save" onPress={onPress} disabled />);
+    fireEvent.press(getByRole('button'));
+    expect(onPress).not.toHaveBeenCalled();
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
   });
 });
