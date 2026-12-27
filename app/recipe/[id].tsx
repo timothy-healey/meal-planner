@@ -164,7 +164,8 @@ export default function RecipeDetailScreen() {
         ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => { dropImage(recipe.id); } }]
         : []),
       { text: 'Cancel', style: 'cancel' as const },
-    ]);
+      // Android shows three buttons at most, so Cancel is dropped once there's a photo to remove.
+    ], { cancelable: true });
   }
 
   const handleCopy = async () => {

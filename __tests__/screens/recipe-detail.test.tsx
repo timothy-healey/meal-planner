@@ -446,6 +446,13 @@ describe('RecipeDetailScreen — photo', () => {
     expect(mockRemoveImage).toHaveBeenCalledWith('r1');
   });
 
+  it('can be dismissed without choosing: Android drops the fourth button, Cancel', () => {
+    mockRecipesState.current = [{ ...mockRecipeBase, image_file: 'r1.jpg' }];
+    const { getByLabelText } = render(<RecipeDetailScreen />);
+    fireEvent.press(getByLabelText('Change photo'));
+    expect(alertSpy.mock.calls[0][3]).toEqual({ cancelable: true });
+  });
+
   it('saves the picked photo', async () => {
     mockPicker.requestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: true });
     mockPicker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///p.jpg' }] });
