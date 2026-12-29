@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import DraggableFlatList, {
   RenderItemParams,
@@ -19,6 +19,7 @@ import * as Haptics from 'expo-haptics';
 type CategoryEntry = { name: string; isOneoff: boolean };
 
 export default function CategoryOrderModal() {
+  const insets = useSafeAreaInsets();
   const { plan } = usePlan();
   const { items } = useShoppingItems(plan?.row.id ?? null);
   const { saveOrder, applySavedOrder } = useCategoryOrder();
@@ -135,7 +136,7 @@ export default function CategoryOrderModal() {
         </View>
 
         {/* Bottom buttons */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[3] }]}>
           <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handleReset(); }} style={styles.resetBtn} accessibilityRole="button">
             <AppText weight="bold" color="textSecondary" size="md">Reset</AppText>
           </TouchableOpacity>

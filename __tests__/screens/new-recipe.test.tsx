@@ -109,6 +109,15 @@ describe('NewRecipeScreen', () => {
     expect(s.getByLabelText('Recipe link or text').props.value).toBe('Copied text');
   });
 
+  it('leaves an untouched blank form without asking', () => {
+    mockParams.mode = 'type';
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const s = render(<NewRecipeScreen />);
+    fireEvent.press(s.getByLabelText('Back'));
+    expect(router.back).toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
   it('asks before discarding a checked recipe, then returns to the text', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const s = await check();

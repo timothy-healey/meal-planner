@@ -130,3 +130,13 @@ describe('RecipeCard with no nutrition', () => {
     expect(s.getByText('About 196 cal')).toBeTruthy();
   });
 });
+
+it('uses linked products, like the plan does', () => {
+  const product = { id: 'p', brand: '', product_name: 'Rice', item_name: 'rice', basis: 'per_100g',
+    cal_per_basis: 400, protein_per_basis: 10, carbs_per_basis: 80, fat_per_basis: 1, updated_at: '' };
+  const recipe = { ...RECIPE, servings: 1,
+    ingredients: [{ item: 'Rice', product_id: 'p', amount: { kind: 'measured', value: 100, unit: 'g' } }],
+  } as unknown as Recipe;
+  const s = render(<RecipeCard recipe={recipe} onPress={jest.fn()} products={new Map([['p', product]]) as never} />);
+  expect(s.getByText('400 cal')).toBeTruthy();
+});

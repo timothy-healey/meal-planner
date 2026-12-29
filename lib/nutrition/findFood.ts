@@ -1,15 +1,11 @@
+import { singular } from '../singular';
 import { FOODS } from './foods';
 import type { FoundFood } from './types';
 
 const LIGHT = /\b(?:light|lite|low[- ]fat|reduced[- ]fat|fat[- ]free|non[- ]?fat|extra[- ]lean|lean|low[- ]carb|high[- ]protein|[0-5]% fat|skyr)\b/g;
 const COOKED = /\b(?:cooked|leftover|steamed)\b/;
 const CANNED = /\b(?:canned|tinned)\b/;
-const IRREGULAR: Record<string, string> = { leaves: 'leaf', halves: 'half', loaves: 'loaf' };
 
-const singular = (w: string) =>
-  IRREGULAR[w]
-  ?? (/(?:ss|us|is)$/.test(w) ? w
-    : w.replace(/ies$/, 'y').replace(/(o|sh|ch|x)es$/, '$1').replace(/s$/, ''));
 
 const words = (s: string) => s.replace(/[^a-z%0-9]+/g, ' ').trim().split(' ').map(singular).join(' ');
 

@@ -6,6 +6,7 @@ import { colors, spacing, radius, shadow, font } from '../constants/tokens';
 import { formatCookTime } from '../lib/format';
 import { completenessLabel } from '../lib/recipes/completeness';
 import { macrosPerServe } from '../lib/recipes/macrosPerServe';
+import type { ProductRow } from '../types/db';
 import type { Recipe } from '../hooks/useRecipes';
 
 interface Props {
@@ -13,14 +14,16 @@ interface Props {
   onPress: () => void;
   /** Part of the active plan — marked, not reordered. */
   inPlan?: boolean;
+  /** Linked products, so the numbers match the plan's. */
+  products?: Map<string, ProductRow>;
 }
 
-const NO_PRODUCTS = new Map();
+const NO_PRODUCTS = new Map<string, ProductRow>();
 
-export function RecipeCard({ recipe, onPress, inPlan = false }: Props) {
+export function RecipeCard({ recipe, onPress, inPlan = false, products = NO_PRODUCTS }: Props) {
   const timeLabel = formatCookTime(recipe.prep_minutes, recipe.cook_minutes);
 
-  const macros = useMemo(() => macrosPerServe(recipe, NO_PRODUCTS), [recipe]);
+  const macros = useMemo(() => macrosPerServe(recipe, products), [recipe, products]);
   const caveat = completenessLabel(recipe.completeness ?? null);
 
   return (

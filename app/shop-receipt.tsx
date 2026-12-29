@@ -12,7 +12,7 @@ import { usePurchaseHistory } from '../hooks/usePurchaseHistory';
 import { useShoppingMode } from '../hooks/useShoppingMode';
 import { useShoppingItems } from '../hooks/useShoppingItems';
 import { colors, spacing, radius } from '../constants/tokens';
-import { formatPrice } from '../lib/format';
+import { formatPrice, formatQty } from '../lib/format';
 import type { AddPurchaseData } from '../hooks/usePurchaseHistory';
 import type { PurchaseHistoryRowWithProduct, ShoppingItemRow } from '../types/db';
 
@@ -29,16 +29,10 @@ function formatDateTime(iso: string): string {
   return `${dd} ${mmm} ${yyyy} · ${hh}:${mm} ${ampm}`;
 }
 
-function formatQty(amount: number, unit: PurchaseHistoryRowWithProduct['qty_unit']): string {
-  if (unit === 'units') return amount === 1 ? '1 unit' : `${amount} units`;
-  return `${amount}${unit}`;
-}
-
 function rowSubtitle(row: PurchaseHistoryRowWithProduct): string | null {
   const parts: string[] = [];
-  if (row.qty_amount != null && row.qty_unit != null) {
-    parts.push(formatQty(row.qty_amount, row.qty_unit));
-  }
+  const qty = formatQty(row.qty_amount, row.qty_unit);
+  if (qty) parts.push(qty);
   if (row.brand) parts.push(row.brand);
   if (row.product_name && row.product_name !== row.brand) parts.push(row.product_name);
   return parts.length > 0 ? parts.join(' · ') : null;

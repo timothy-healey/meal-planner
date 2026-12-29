@@ -301,9 +301,9 @@ export default function RecipeDetailScreen() {
             onPress={() => router.back()}
             style={styles.backBtn}
             accessibilityRole="button"
-            accessibilityLabel="Back to Recipes"
+            accessibilityLabel="Back"
           >
-            <AppText weight="bold" color="onGreenSubtle" size="md">‹ Recipes</AppText>
+            <AppText weight="bold" color="onGreenSubtle" size="md">‹ Back</AppText>
           </TouchableOpacity>
           {/* Takes over once the full title has scrolled away. Hidden from screen readers: it repeats that title. */}
           <Animated.View
@@ -457,7 +457,11 @@ export default function RecipeDetailScreen() {
           </View>
           <View style={styles.card}>
             <View style={styles.stepListWrapper}>
-              <StepList steps={recipe.method_steps} />
+              {recipe.method_steps.length > 0 ? (
+                <StepList steps={recipe.method_steps} />
+              ) : (
+                <AppText color="textTertiary">No method for this recipe.</AppText>
+              )}
             </View>
           </View>
         </View>

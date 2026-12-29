@@ -98,7 +98,7 @@ export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }
               {missing ? (
                 <AppText
                   weight="bold" size="lg" color="textPrimary"
-                  style={styles.title} numberOfLines={1}
+                  style={styles.title} numberOfLines={2}
                 >
                   {entry.title}
                 </AppText>
@@ -110,12 +110,12 @@ export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${entry.title}`}
                 >
-                  {/* Truncate rather than wrap: a wrapping title pushes the
-                      chevron along the last line and up against the ×. */}
+                  {/* The chevron sits outside the text, so a second line can't push it
+                      up against the ×. */}
                   <View style={styles.titleLine}>
                     <AppText
                       weight="bold" size="lg" color="textPrimary"
-                      style={styles.titleText} numberOfLines={1}
+                      style={styles.titleText} numberOfLines={2}
                     >
                       {entry.title}
                     </AppText>

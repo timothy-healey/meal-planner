@@ -59,6 +59,9 @@ export function ReceiptRow({ name, subtitle, price, onTap, onRemove }: Props) {
       );
     });
 
+  // Rounding leaves a sliver of the buttons showing round a closed row, so hide them.
+  const actionsStyle = useAnimatedStyle(() => ({ opacity: translateX.value < 0 ? 1 : 0 }));
+
   const contentStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
   }));
@@ -67,7 +70,7 @@ export function ReceiptRow({ name, subtitle, price, onTap, onRemove }: Props) {
     <View style={styles.outer}>
       <GestureDetector gesture={pan}>
         <View style={styles.container}>
-          <View style={styles.actions}>
+          <Animated.View style={[styles.actions, actionsStyle]}>
             <TouchableOpacity
               style={styles.removeAction}
               onPress={handleRemove}
@@ -77,7 +80,7 @@ export function ReceiptRow({ name, subtitle, price, onTap, onRemove }: Props) {
             >
               <Ionicons name="trash-outline" size={22} color={colors.onGreen} />
             </TouchableOpacity>
-          </View>
+          </Animated.View>
           <Animated.View style={[styles.content, contentStyle]}>
             <TouchableOpacity
               style={styles.row}

@@ -61,7 +61,7 @@ export function CatalogRow({ row, onPress, now }: Props) {
         )}
         {!row.issue && row.latest && (
           <AppText weight="medium" size="sm" color="textTertiary" numberOfLines={1} style={styles.metaLine}>
-            {`${row.latest.chain} · ${formatRelativeTime(row.latest.purchased_at, ts)} · ${row.latest.qty}`}
+            {[row.latest.chain, formatRelativeTime(row.latest.purchased_at, ts), row.latest.qty].filter(Boolean).join(' · ')}
           </AppText>
         )}
         {!row.issue && !row.latest && (

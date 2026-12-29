@@ -14,6 +14,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { RecipesSkeleton } from "../../components/ui/RecipesSkeleton";
 import { colors, spacing } from "../../constants/tokens";
 import { usePlan } from "../../hooks/usePlan";
+import { useProductMap } from "../../hooks/useProductMap";
 import { useRecipes } from "../../hooks/useRecipes";
 import { useInPlanRecipes } from "../../hooks/useInPlanRecipes";
 import { useImportRecipes } from "../../hooks/useImportRecipes";
@@ -27,6 +28,7 @@ const KNOWN_MEAL_TYPES = new Set(MEAL_TYPE_ORDER);
 export default function RecipesScreen() {
   const { plan, loading: planLoading } = usePlan();
   const { recipes, loading: recipesLoading } = useRecipes();
+  const products = useProductMap();
   const inPlanIds = useInPlanRecipes(plan);
   const { importRecipes, status } = useImportRecipes();
   const [adding, setAdding] = useState(false);
@@ -103,6 +105,7 @@ export default function RecipesScreen() {
       key={recipe.id}
       recipe={recipe}
       inPlan={inPlanIds.has(recipe.id)}
+      products={products ?? undefined}
       onPress={() => router.push(`/recipe/${recipe.id}`)}
     />
   );

@@ -20,6 +20,7 @@ const mockState = {
 };
 
 jest.mock('../../hooks/useRecipes', () => ({ useRecipes: () => ({ recipes: mockState.recipes, loading: false }) }));
+jest.mock('../../hooks/useProductMap', () => ({ useProductMap: () => null }));
 jest.mock('../../hooks/usePlan', () => ({ usePlan: () => ({ plan: null, loading: false }) }));
 jest.mock('../../hooks/useInPlanRecipes', () => ({ useInPlanRecipes: () => mockState.inPlan }));
 jest.mock('../../hooks/useImportRecipes', () => ({

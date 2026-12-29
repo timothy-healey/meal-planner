@@ -57,12 +57,15 @@ export function SelfBuiltPlanView({ planId }: Props) {
         <AppText weight="bold" size="xs" color="onGreenSubtle">MY PLAN</AppText>
         <Row justify="space-between" align="center">
           <AppText weight="extrabold" size="2xl" color="onGreen">This week</AppText>
-          <HeaderAction
-            label="New plan"
-            icon="add"
-            onPress={buildPlan}
-            accessibilityLabel="Start a new plan"
-          />
+          <Row gap={5} align="center">
+            <HeaderAction
+              label="New plan"
+              icon="add"
+              onPress={buildPlan}
+              accessibilityLabel="Start a new plan"
+            />
+            <HeaderAction icon="settings-outline" onPress={() => router.push('/settings')} accessibilityLabel="Settings" />
+          </Row>
         </Row>
       </GreenHeader>
 

@@ -5,7 +5,8 @@ import { AppText } from './AppText';
 import { colors, spacing } from '../../constants/tokens';
 
 interface HeaderActionProps {
-  label: string;
+  /** Leave out for an icon on its own, with an accessibilityLabel. */
+  label?: string;
   onPress: () => void;
   icon?: React.ComponentProps<typeof Ionicons>['name'];
   accessibilityLabel?: string;
@@ -27,7 +28,7 @@ export function HeaderAction({ label, onPress, icon, accessibilityLabel, disable
       accessibilityLabel={accessibilityLabel ?? label}
     >
       {icon ? <Ionicons name={icon} size={20} color={colors.onGreen} style={styles.icon} /> : null}
-      <AppText weight="bold" size="md" color="onGreen">{label}</AppText>
+      {label ? <AppText weight="bold" size="md" color="onGreen">{label}</AppText> : null}
     </TouchableOpacity>
   );
 }

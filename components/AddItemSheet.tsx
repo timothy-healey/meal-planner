@@ -16,6 +16,7 @@ import Animated, {
   runOnJS,
   Easing,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from './ui/AppText';
 import { colors, spacing, radius, shadow, font } from '../constants/tokens';
@@ -41,11 +42,12 @@ interface Props {
 }
 
 export function AddItemSheet({ visible, categories, onAdd, onSave, onClose, initialItem }: Props) {
+  const insets = useSafeAreaInsets();
   const translateY = useSharedValue(SHEET_HEIGHT);
   const scrimOpacity = useSharedValue(0);
 
   const [name, setName] = useState('');
-  const [qty, setQty] = useState('1');
+  const [qty, setQty] = useState('');
   const [price, setPrice] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(categories[0] ?? '');
   const [note, setNote] = useState('');
@@ -64,7 +66,7 @@ export function AddItemSheet({ visible, categories, onAdd, onSave, onClose, init
         setNoteExpanded(!!initialItem.note);
       } else {
         setName('');
-        setQty('1');
+        setQty('');
         setPrice('');
         setSelectedCategory(categories[0] ?? '');
         setNote('');
@@ -167,7 +169,7 @@ export function AddItemSheet({ visible, categories, onAdd, onSave, onClose, init
                 </AppText>
                 <TextInput
                   style={styles.input}
-                  placeholder="1 tub"
+                  placeholder="1"
                   placeholderTextColor={colors.textTertiary}
                   value={qty}
                   onChangeText={setQty}
@@ -255,7 +257,7 @@ export function AddItemSheet({ visible, categories, onAdd, onSave, onClose, init
             )}
           </KeyboardAwareScrollView>
 
-          <View style={styles.footer}>
+          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[3] }]}>
             <TouchableOpacity
               style={[styles.addBtn, !canSubmit && styles.addBtnDisabled]}
               onPress={handleSubmit}

@@ -30,3 +30,10 @@ export function formatRelativeTime(iso: string, now: number = Date.now()): strin
   if (days < 365) return `${Math.floor(days / 30)}mo ago`;
   return `${Math.floor(days / 365)}y ago`;
 }
+
+/** A purchase's size, or '' when it wasn't recorded. */
+export function formatQty(amount: number | null, unit: string | null): string {
+  if (amount == null || unit == null) return '';
+  if (unit === 'units') return amount === 1 ? '1 unit' : `${amount} units`;
+  return `${amount}${unit}`;
+}

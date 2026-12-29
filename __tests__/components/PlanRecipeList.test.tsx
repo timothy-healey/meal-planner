@@ -202,9 +202,9 @@ describe('PlanRecipeList — long titles', () => {
     });
   }
 
-  it('truncates the title to one line so the chevron cannot drift into the ×', () => {
+  it('gives a long title two lines', () => {
     const { getByText } = renderLong();
-    expect(getByText(LONG).props.numberOfLines).toBe(1);
+    expect(getByText(LONG).props.numberOfLines).toBe(2);
   });
 
   it('gives remove a real 44pt box instead of hitSlop that overlaps the link', () => {

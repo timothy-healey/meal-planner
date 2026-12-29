@@ -1,4 +1,4 @@
-import { formatCookTime, formatWeekOf, formatPrice, formatItemCount, formatRelativeTime } from '../../lib/format';
+import { formatCookTime, formatWeekOf, formatPrice, formatItemCount, formatRelativeTime, formatQty } from '../../lib/format';
 
 describe('formatCookTime', () => {
   it('returns hours when cook_minutes >= 60', () => {
@@ -62,5 +62,17 @@ describe('formatRelativeTime', () => {
 
   it('returns "{n}y ago" for older than a year', () => {
     expect(formatRelativeTime('2024-05-27T12:00:00Z', NOW)).toBe('2y ago');
+  });
+});
+
+describe('formatQty', () => {
+  it('formats sizes and units', () => {
+    expect(formatQty(500, 'g')).toBe('500g');
+    expect(formatQty(1, 'units')).toBe('1 unit');
+    expect(formatQty(2, 'units')).toBe('2 units');
+  });
+  it('is empty when the size is unknown', () => {
+    expect(formatQty(null, 'g')).toBe('');
+    expect(formatQty(2, null)).toBe('');
   });
 });

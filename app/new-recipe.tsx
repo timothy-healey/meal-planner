@@ -16,6 +16,8 @@ import { ReadError, readSource } from '../lib/import/draft/readSource';
 import { emptyDraft } from '../lib/import/draft/recipeText';
 
 /** Add a recipe: paste a link or its text, check what was read, save. `?mode=type` starts from a blank one. */
+const BLANK = JSON.stringify(toForm(emptyDraft()));
+
 export default function NewRecipeScreen() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const typing = mode === 'type';
@@ -41,13 +43,14 @@ export default function NewRecipeScreen() {
 
   // Checking takes effort, so leaving it asks first. A pasted recipe goes back to its text.
   const checking = form !== null;
+  const untouched = typing && JSON.stringify(form) === BLANK;
   const back = useCallback(() => {
-    if (!checking) { router.back(); return; }
+    if (!checking || untouched) { router.back(); return; }
     Alert.alert('Discard this recipe?', 'Your changes to it will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: () => (typing ? router.back() : setForm(null)) },
     ]);
-  }, [checking, typing]);
+  }, [checking, typing, untouched]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });

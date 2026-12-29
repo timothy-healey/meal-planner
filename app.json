@@ -3,7 +3,7 @@
     "name": "Meal Planner",
     "slug": "meal-planner",
     "scheme": "meal-planner",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "light",

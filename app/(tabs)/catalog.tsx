@@ -57,7 +57,9 @@ export default function CatalogScreen() {
   return (
     <View style={styles.outer}>
       <GreenHeader>
-        <AppText weight="extrabold" size="3xl" color="onGreen">Catalog · {counts.total}</AppText>
+        <View style={styles.titleRow}>
+          <AppText weight="extrabold" size="2xl" color="onGreen">Catalog · {counts.total}</AppText>
+        </View>
       </GreenHeader>
 
       <ScrollView
@@ -157,7 +159,9 @@ function sectionLabelForChip(chip: ActiveChip): string {
 
 const styles = StyleSheet.create({
   outer: { flex: 1, backgroundColor: colors.cream },
-  scroll: { flex: 1, paddingHorizontal: spacing[3] },
+  // As tall as the other tabs' headers, which hold a 44pt action.
+  titleRow: { minHeight: 44, justifyContent: 'center' },
+  scroll: { flex: 1, paddingHorizontal: spacing[4] },
   search: { marginBottom: spacing[3] },
   cleanMsg: { textAlign: 'center', paddingVertical: spacing[3] },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginBottom: spacing[3] },

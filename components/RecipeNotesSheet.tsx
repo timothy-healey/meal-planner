@@ -16,6 +16,7 @@ import Animated, {
   runOnJS,
   Easing,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from './ui/AppText';
 import { colors, spacing, radius, shadow, font } from '../constants/tokens';
@@ -31,6 +32,7 @@ interface Props {
 }
 
 export function RecipeNotesSheet({ visible, recipeTitle, initialNotes, onSave, onClose }: Props) {
+  const insets = useSafeAreaInsets();
   const translateY = useSharedValue(SHEET_HEIGHT);
   const scrimOpacity = useSharedValue(0);
   const [text, setText] = useState(initialNotes ?? '');
@@ -110,7 +112,7 @@ export function RecipeNotesSheet({ visible, recipeTitle, initialNotes, onSave, o
             />
           </KeyboardAwareScrollView>
 
-          <View style={styles.footer}>
+          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[3] }]}>
             <TouchableOpacity
               style={styles.saveBtn}
               onPress={handleSave}
