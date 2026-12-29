@@ -1,7 +1,8 @@
 import { router } from "expo-router";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
+import { AddRecipeSheet } from "../../components/AddRecipeSheet";
 import { BatchPlanBanner } from "../../components/BatchPlanBanner";
 import { RecipeCard } from "../../components/RecipeCard";
 import { AppText } from "../../components/ui/AppText";
@@ -28,6 +29,7 @@ export default function RecipesScreen() {
   const { recipes, loading: recipesLoading } = useRecipes();
   const inPlanIds = useInPlanRecipes(plan);
   const { importRecipes, status } = useImportRecipes();
+  const [adding, setAdding] = useState(false);
 
   const filters = useRecipeFilters(recipes, inPlanIds);
   const { query, meal, protein, thisWeek, shown, searching, filtering } = filters;
@@ -69,9 +71,9 @@ export default function RecipesScreen() {
         <Row justify="space-between" align="center">
           <AppText weight="extrabold" size="2xl" color="onGreen">Recipes</AppText>
           <HeaderAction
-            label="Import recipes"
-            icon="book-outline"
-            onPress={importRecipes}
+            label="Add recipe"
+            icon="add"
+            onPress={() => setAdding(true)}
             disabled={status.type === "loading"}
           />
         </Row>
@@ -86,6 +88,13 @@ export default function RecipesScreen() {
       ) : status.type === "loading" && status.message ? (
         <AppText color="textSecondary" style={styles.status}>{status.message}</AppText>
       ) : null}
+      <AddRecipeSheet
+        visible={adding}
+        onPaste={() => { setAdding(false); router.push("/new-recipe"); }}
+        onType={() => { setAdding(false); router.push("/new-recipe?mode=type"); }}
+        onImportFile={() => { setAdding(false); importRecipes(); }}
+        onClose={() => setAdding(false)}
+      />
     </>
   );
 

@@ -89,8 +89,10 @@ export function RecipeBrowseList({ recipes, inPlan, shared, onOpen, onAdd, onRem
           <View style={styles.text}>
             <AppText weight="semibold" size="md" color="textPrimary">{r.title}</AppText>
             <AppText weight="semibold" size="xs" color="textSecondary">
-              <AppText weight="semibold" size="xs" color="orange">{`${r.macros.cal} cal`}</AppText>
-              {` · ${r.macros.protein_g}g protein`}
+              {r.macros.cal > 0
+                ? <AppText weight="semibold" size="xs" color="orange">{`${r.macros.cal} cal`}</AppText>
+                : 'No calories yet'}
+              {r.macros.protein_g > 0 ? ` · ${r.macros.protein_g}g protein` : ''}
             </AppText>
             <AppText weight="regular" size="xs" color="textTertiary" numberOfLines={1}>
               {details.join(' · ')}

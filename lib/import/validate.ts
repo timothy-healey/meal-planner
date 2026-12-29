@@ -21,7 +21,7 @@ export function validatePlan(data: unknown): true {
     throw new ValidationError('Plan must be a JSON object');
   }
   if ((data as { kind?: unknown }).kind === 'recipe_library') {
-    throw new ValidationError('This is a recipes file. Use Import recipes on the Recipes tab.');
+    throw new ValidationError('This is a recipes file. Use Add recipe on the Recipes tab.');
   }
   for (const key of REQUIRED_KEYS) {
     if (!(key in (data as object))) {

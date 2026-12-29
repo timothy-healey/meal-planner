@@ -40,15 +40,28 @@ export function RecipeCard({ recipe, onPress, inPlan = false }: Props) {
         )}
         <AppText weight="bold" color="textPrimary" size="lg">{recipe.title}</AppText>
         <View style={styles.stats}>
-          <AppText weight="semibold" color="orange" size="sm">
-            {recipe.calories_per_serve} cal
-          </AppText>
-          <AppText weight="regular" color="textTertiary" size="sm"> · </AppText>
-          <AppText weight="semibold" color="textSecondary" size="sm">
-            {recipe.protein_per_serve_g}g protein
-          </AppText>
-          <AppText weight="regular" color="textTertiary" size="sm"> · </AppText>
-          <AppText weight="regular" color="textTertiary" size="sm">{timeLabel}</AppText>
+          {/* Zero means the recipe didn't say. */}
+          {recipe.calories_per_serve > 0 ? (
+            <AppText weight="semibold" color="orange" size="sm">
+              {recipe.calories_per_serve} cal
+            </AppText>
+          ) : (
+            <AppText weight="regular" color="textTertiary" size="sm">No calories yet</AppText>
+          )}
+          {recipe.protein_per_serve_g > 0 && (
+            <>
+              <AppText weight="regular" color="textTertiary" size="sm"> · </AppText>
+              <AppText weight="semibold" color="textSecondary" size="sm">
+                {recipe.protein_per_serve_g}g protein
+              </AppText>
+            </>
+          )}
+          {recipe.prep_minutes + recipe.cook_minutes > 0 && (
+            <>
+              <AppText weight="regular" color="textTertiary" size="sm"> · </AppText>
+              <AppText weight="regular" color="textTertiary" size="sm">{timeLabel}</AppText>
+            </>
+          )}
         </View>
         {caveat ? (
           <AppText weight="regular" color="textTertiary" size="xs">{caveat}</AppText>

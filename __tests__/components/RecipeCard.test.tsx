@@ -108,3 +108,15 @@ describe('RecipeCard — in-plan marker', () => {
     expect(queryByText('Incomplete recipe')).toBeNull();
   });
 });
+
+describe('RecipeCard with no nutrition', () => {
+  it('says calories are missing instead of showing zero', () => {
+    const recipe = {
+      id: 'x', title: 'Toast', meal_type: 'snack', servings: 1, calories_per_serve: 0, protein_per_serve_g: 0,
+      prep_minutes: 0, cook_minutes: 5, image_file: null, completeness: null,
+    } as unknown as React.ComponentProps<typeof RecipeCard>['recipe'];
+    const s = render(<RecipeCard recipe={recipe} onPress={() => {}} />);
+    expect(s.getByText('No calories yet')).toBeTruthy();
+    expect(s.queryByText(/^0/)).toBeNull();
+  });
+});

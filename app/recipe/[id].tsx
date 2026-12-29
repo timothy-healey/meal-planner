@@ -111,6 +111,7 @@ export default function RecipeDetailScreen() {
   }
 
   const timeLabel = formatCookTime(recipe.prep_minutes, recipe.cook_minutes);
+  const hasTime = recipe.prep_minutes + recipe.cook_minutes > 0; // zero means the recipe didn't say
   const caveat = completenessLabel(recipe.completeness ?? null);
   const creator = recipe.creator?.trim();
   const sourceText = `${creator ? `${creator.startsWith('@') ? creator : `@${creator}`} · ` : ''}Open original`;
@@ -250,7 +251,13 @@ export default function RecipeDetailScreen() {
   const handleCopy = async () => {
     const macroStr = totals
       ? `Serves ${recipe.servings} | ${Math.round(totals.cal)} kcal | P ${Math.round(totals.protein_g)}g | C ${Math.round(totals.carbs_g)}g | F ${Math.round(totals.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
-      : `Serves ${recipe.servings} | ${recipe.calories_per_serve} kcal | P ${recipe.protein_per_serve_g}g | ${recipe.cook_method} | ${timeLabel}`;
+      : [
+          `Serves ${recipe.servings}`,
+          recipe.calories_per_serve > 0 && `${recipe.calories_per_serve} kcal`,
+          recipe.protein_per_serve_g > 0 && `P ${recipe.protein_per_serve_g}g`,
+          recipe.cook_method,
+          hasTime && timeLabel,
+        ].filter(Boolean).join(' | ');
 
     const trimmedNotes = recipe.notes?.trim();
     const notesBlock = trimmedNotes ? `\n\nNotes:\n${trimmedNotes}` : '';
@@ -374,14 +381,16 @@ export default function RecipeDetailScreen() {
               <>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    {recipe.calories_per_serve} kcal
+                    {recipe.calories_per_serve > 0 ? `${recipe.calories_per_serve} kcal` : 'No calories yet'}
                   </AppText>
                 </View>
-                <View style={styles.pill}>
-                  <AppText weight="bold" size="2xs" color="onGreen">
-                    P {recipe.protein_per_serve_g}g
-                  </AppText>
-                </View>
+                {recipe.protein_per_serve_g > 0 && (
+                  <View style={styles.pill}>
+                    <AppText weight="bold" size="2xs" color="onGreen">
+                      P {recipe.protein_per_serve_g}g
+                    </AppText>
+                  </View>
+                )}
               </>
             )}
             <TouchableOpacity
@@ -397,9 +406,11 @@ export default function RecipeDetailScreen() {
               <AppText weight="bold" size="2xs" color="onGreen">Serves {recipe.servings}</AppText>
               <Ionicons name="chevron-down" size={10} color={colors.onGreen} />
             </TouchableOpacity>
-            <View style={styles.pill}>
-              <AppText weight="bold" size="2xs" color="onGreen">{timeLabel}</AppText>
-            </View>
+            {hasTime && (
+              <View style={styles.pill}>
+                <AppText weight="bold" size="2xs" color="onGreen">{timeLabel}</AppText>
+              </View>
+            )}
           </View>
         </View>
 
@@ -519,7 +530,7 @@ export default function RecipeDetailScreen() {
       <ServesSheet
         visible={servesSheetVisible}
         servings={recipe.servings}
-        caloriesPerServe={totals ? totals.cal : recipe.calories_per_serve}
+        caloriesPerServe={totals ? totals.cal : recipe.calories_per_serve || null}
         onSave={handleServesSave}
         onClose={() => setServesSheetVisible(false)}
       />

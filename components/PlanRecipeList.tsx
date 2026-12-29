@@ -31,6 +31,10 @@ const MIN_SERVES = 1;
 const COMMIT_DELAY_MS = 400;
 
 function MacroLine({ macros }: { macros: MacrosPerServe }) {
+  // Zero means the recipe didn't say.
+  if (macros.cal === 0) {
+    return <AppText weight="semibold" size="xs" color="textSecondary">No calories yet</AppText>;
+  }
   const rest = [
     `${macros.protein_g}g protein`,
     ...(macros.carbs_g !== null ? [`${macros.carbs_g}g carbs`] : []),
