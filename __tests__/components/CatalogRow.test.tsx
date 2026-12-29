@@ -69,3 +69,9 @@ describe('CatalogRow — issue variants', () => {
     expect(getAllByText(/Chicken Breast Fillet/).length).toBeGreaterThan(0);
   });
 });
+
+it('leaves the size out when the purchase has none', () => {
+  const row = makeRow({ latest: { price: 3, chain: 'Coles', purchased_at: '2026-05-25T00:00:00Z', qty: '' } });
+  const { getByText } = render(<CatalogRow row={row} onPress={jest.fn()} />);
+  expect(getByText(/^Coles · [^·]+$/)).toBeTruthy();
+});

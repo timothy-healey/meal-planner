@@ -31,6 +31,8 @@ import { useInPlanRecipes } from '../../hooks/useInPlanRecipes';
 import { useProducts } from '../../hooks/useProducts';
 import { useRecipeIngredients } from '../../hooks/useRecipeIngredients';
 import { rollupMacros } from '../../lib/rollupMacros';
+import { estimateNutrition } from '../../lib/nutrition/estimate';
+import { estimateNote } from '../../lib/nutrition/note';
 import { formatAmount } from '../../lib/amount';
 import { formatCookTime } from '../../lib/format';
 import { completenessLabel } from '../../lib/recipes/completeness';
@@ -111,12 +113,19 @@ export default function RecipeDetailScreen() {
   }
 
   const timeLabel = formatCookTime(recipe.prep_minutes, recipe.cook_minutes);
+  const hasTime = recipe.prep_minutes + recipe.cook_minutes > 0; // zero means the recipe didn't say
   const caveat = completenessLabel(recipe.completeness ?? null);
   const creator = recipe.creator?.trim();
   const sourceText = `${creator ? `${creator.startsWith('@') ? creator : `@${creator}`} · ` : ''}Open original`;
   const rollup = rollupMacros(recipe.ingredients, links, recipe.servings);
   // As in `macrosPerServe`: a part total can be far too low, so it never stands in for the recipe's own numbers.
-  const totals = rollup && !rollup.isPartial ? rollup.perServe : null;
+  const counted = rollup && !rollup.isPartial ? rollup.perServe : null;
+  const estimate = counted || recipe.calories_per_serve > 0 ? null : estimateNutrition(recipe.ingredients, recipe.servings);
+  const estimated = estimate?.perServe
+    && { ...estimate.perServe, protein_g: recipe.protein_per_serve_g || estimate.perServe.protein_g };
+  const totals = counted ?? estimated ?? null;
+  const about = estimated ? 'About ' : '';
+  const note = estimate && estimateNote(estimate);
 
   const editingIngredient =
     sheet?.mode === 'edit' ? recipe.ingredients[sheet.index] ?? null : null;
@@ -249,8 +258,14 @@ export default function RecipeDetailScreen() {
 
   const handleCopy = async () => {
     const macroStr = totals
-      ? `Serves ${recipe.servings} | ${Math.round(totals.cal)} kcal | P ${Math.round(totals.protein_g)}g | C ${Math.round(totals.carbs_g)}g | F ${Math.round(totals.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
-      : `Serves ${recipe.servings} | ${recipe.calories_per_serve} kcal | P ${recipe.protein_per_serve_g}g | ${recipe.cook_method} | ${timeLabel}`;
+      ? `Serves ${recipe.servings} | ${about}${Math.round(totals.cal)} kcal | P ${Math.round(totals.protein_g)}g | C ${Math.round(totals.carbs_g)}g | F ${Math.round(totals.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
+      : [
+          `Serves ${recipe.servings}`,
+          recipe.calories_per_serve > 0 && `${recipe.calories_per_serve} kcal`,
+          recipe.protein_per_serve_g > 0 && `P ${recipe.protein_per_serve_g}g`,
+          recipe.cook_method,
+          hasTime && timeLabel,
+        ].filter(Boolean).join(' | ');
 
     const trimmedNotes = recipe.notes?.trim();
     const notesBlock = trimmedNotes ? `\n\nNotes:\n${trimmedNotes}` : '';
@@ -286,9 +301,9 @@ export default function RecipeDetailScreen() {
             onPress={() => router.back()}
             style={styles.backBtn}
             accessibilityRole="button"
-            accessibilityLabel="Back to Recipes"
+            accessibilityLabel="Back"
           >
-            <AppText weight="bold" color="onGreenSubtle" size="md">‹ Recipes</AppText>
+            <AppText weight="bold" color="onGreenSubtle" size="md">‹ Back</AppText>
           </TouchableOpacity>
           {/* Takes over once the full title has scrolled away. Hidden from screen readers: it repeats that title. */}
           <Animated.View
@@ -351,7 +366,7 @@ export default function RecipeDetailScreen() {
               <>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    {Math.round(totals.cal)} kcal
+                    {about}{Math.round(totals.cal)} kcal
                   </AppText>
                 </View>
                 <View style={styles.pill}>
@@ -374,14 +389,16 @@ export default function RecipeDetailScreen() {
               <>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    {recipe.calories_per_serve} kcal
+                    {recipe.calories_per_serve > 0 ? `${recipe.calories_per_serve} kcal` : 'No calories yet'}
                   </AppText>
                 </View>
-                <View style={styles.pill}>
-                  <AppText weight="bold" size="2xs" color="onGreen">
-                    P {recipe.protein_per_serve_g}g
-                  </AppText>
-                </View>
+                {recipe.protein_per_serve_g > 0 && (
+                  <View style={styles.pill}>
+                    <AppText weight="bold" size="2xs" color="onGreen">
+                      P {recipe.protein_per_serve_g}g
+                    </AppText>
+                  </View>
+                )}
               </>
             )}
             <TouchableOpacity
@@ -397,10 +414,13 @@ export default function RecipeDetailScreen() {
               <AppText weight="bold" size="2xs" color="onGreen">Serves {recipe.servings}</AppText>
               <Ionicons name="chevron-down" size={10} color={colors.onGreen} />
             </TouchableOpacity>
-            <View style={styles.pill}>
-              <AppText weight="bold" size="2xs" color="onGreen">{timeLabel}</AppText>
-            </View>
+            {hasTime && (
+              <View style={styles.pill}>
+                <AppText weight="bold" size="2xs" color="onGreen">{timeLabel}</AppText>
+              </View>
+            )}
           </View>
+          {note ? <AppText weight="regular" color="onGreenSubtle" size="xs">{note}</AppText> : null}
         </View>
 
         <View style={styles.section}>
@@ -437,7 +457,11 @@ export default function RecipeDetailScreen() {
           </View>
           <View style={styles.card}>
             <View style={styles.stepListWrapper}>
-              <StepList steps={recipe.method_steps} />
+              {recipe.method_steps.length > 0 ? (
+                <StepList steps={recipe.method_steps} />
+              ) : (
+                <AppText color="textTertiary">No method for this recipe.</AppText>
+              )}
             </View>
           </View>
         </View>
@@ -519,7 +543,7 @@ export default function RecipeDetailScreen() {
       <ServesSheet
         visible={servesSheetVisible}
         servings={recipe.servings}
-        caloriesPerServe={totals ? totals.cal : recipe.calories_per_serve}
+        caloriesPerServe={totals ? totals.cal : recipe.calories_per_serve || null}
         onSave={handleServesSave}
         onClose={() => setServesSheetVisible(false)}
       />

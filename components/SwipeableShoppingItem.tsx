@@ -91,6 +91,9 @@ export function SwipeableShoppingItem({ item, onToggle, onDelete, onEdit }: Prop
       );
     });
 
+  // Rounding leaves a sliver of the buttons showing round a closed row, so hide them.
+  const actionsStyle = useAnimatedStyle(() => ({ opacity: translateX.value < 0 ? 1 : 0 }));
+
   const contentStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
   }));
@@ -99,10 +102,10 @@ export function SwipeableShoppingItem({ item, onToggle, onDelete, onEdit }: Prop
     <View>
       <GestureDetector gesture={pan}>
         <View style={styles.container}>
-          <View style={styles.actions}>
+          <Animated.View style={[styles.actions, actionsStyle]}>
             <EditAction onEdit={handleEdit} />
             <DeleteAction onDelete={handleDelete} />
-          </View>
+          </Animated.View>
           <Animated.View style={[styles.content, contentStyle]}>
             <ShoppingItem item={item} onToggle={onToggle} showDivider={false} />
           </Animated.View>

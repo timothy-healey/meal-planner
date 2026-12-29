@@ -108,3 +108,35 @@ describe('RecipeCard — in-plan marker', () => {
     expect(queryByText('Incomplete recipe')).toBeNull();
   });
 });
+
+describe('RecipeCard with no nutrition', () => {
+  it('says calories are missing instead of showing zero', () => {
+    const recipe = {
+      id: 'x', title: 'Toast', meal_type: 'snack', servings: 1, calories_per_serve: 0, protein_per_serve_g: 0,
+      prep_minutes: 0, cook_minutes: 5, image_file: null, completeness: null, ingredients: [],
+    } as unknown as React.ComponentProps<typeof RecipeCard>['recipe'];
+    const s = render(<RecipeCard recipe={recipe} onPress={() => {}} />);
+    expect(s.getByText('No calories yet')).toBeTruthy();
+    expect(s.queryByText(/^0/)).toBeNull();
+  });
+
+  it('estimates calories from the ingredients', () => {
+    const recipe = {
+      id: 'x', title: 'Chicken', meal_type: 'lunch', servings: 1, calories_per_serve: 0, protein_per_serve_g: 0,
+      prep_minutes: 0, cook_minutes: 5, image_file: null, completeness: null,
+      ingredients: [{ item: 'Chicken breast', amount: { kind: 'measured', value: 200, unit: 'g' } }],
+    } as unknown as React.ComponentProps<typeof RecipeCard>['recipe'];
+    const s = render(<RecipeCard recipe={recipe} onPress={() => {}} />);
+    expect(s.getByText('About 196 cal')).toBeTruthy();
+  });
+});
+
+it('uses linked products, like the plan does', () => {
+  const product = { id: 'p', brand: '', product_name: 'Rice', item_name: 'rice', basis: 'per_100g',
+    cal_per_basis: 400, protein_per_basis: 10, carbs_per_basis: 80, fat_per_basis: 1, updated_at: '' };
+  const recipe = { ...RECIPE, servings: 1,
+    ingredients: [{ item: 'Rice', product_id: 'p', amount: { kind: 'measured', value: 100, unit: 'g' } }],
+  } as unknown as Recipe;
+  const s = render(<RecipeCard recipe={recipe} onPress={jest.fn()} products={new Map([['p', product]]) as never} />);
+  expect(s.getByText('400 cal')).toBeTruthy();
+});

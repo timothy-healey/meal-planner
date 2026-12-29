@@ -31,6 +31,10 @@ const MIN_SERVES = 1;
 const COMMIT_DELAY_MS = 400;
 
 function MacroLine({ macros }: { macros: MacrosPerServe }) {
+  // Zero means the recipe didn't say and it couldn't be estimated.
+  if (macros.cal === 0) {
+    return <AppText weight="semibold" size="xs" color="textSecondary">No calories yet</AppText>;
+  }
   const rest = [
     `${macros.protein_g}g protein`,
     ...(macros.carbs_g !== null ? [`${macros.carbs_g}g carbs`] : []),
@@ -38,7 +42,7 @@ function MacroLine({ macros }: { macros: MacrosPerServe }) {
   ].join(' · ');
   return (
     <AppText weight="semibold" size="xs" color="textSecondary">
-      <AppText weight="semibold" size="xs" color="orange">{`${macros.cal} cal`}</AppText>
+      <AppText weight="semibold" size="xs" color="orange">{`${macros.estimated ? 'About ' : ''}${macros.cal} cal`}</AppText>
       {` · ${rest} per serve`}
     </AppText>
   );
@@ -94,7 +98,7 @@ export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }
               {missing ? (
                 <AppText
                   weight="bold" size="lg" color="textPrimary"
-                  style={styles.title} numberOfLines={1}
+                  style={styles.title} numberOfLines={2}
                 >
                   {entry.title}
                 </AppText>
@@ -106,12 +110,12 @@ export function PlanRecipeList({ entries, onSetServes, onRemove, onAdd, onOpen }
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${entry.title}`}
                 >
-                  {/* Truncate rather than wrap: a wrapping title pushes the
-                      chevron along the last line and up against the ×. */}
+                  {/* The chevron sits outside the text, so a second line can't push it
+                      up against the ×. */}
                   <View style={styles.titleLine}>
                     <AppText
                       weight="bold" size="lg" color="textPrimary"
-                      style={styles.titleText} numberOfLines={1}
+                      style={styles.titleText} numberOfLines={2}
                     >
                       {entry.title}
                     </AppText>

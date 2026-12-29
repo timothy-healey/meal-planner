@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useDb, usePlanVersion } from '../providers/DatabaseProvider';
 import { findDuplicateMatches } from '../lib/catalog/findDuplicates';
+import { formatQty } from '../lib/format';
 import type { ProductRow } from '../types/db';
 
 export type CatalogIssue = 'duplicate' | 'missing_nutrition' | 'unused' | null;
@@ -33,13 +34,8 @@ interface LatestRow {
   price: number;
   chain: string;
   purchased_at: string;
-  qty_amount: number;
-  qty_unit: string;
-}
-
-function formatQty(amount: number, unit: string): string {
-  if (unit === 'units') return amount === 1 ? '1 unit' : `${amount} units`;
-  return `${amount}${unit}`;
+  qty_amount: number | null;
+  qty_unit: string | null;
 }
 
 function hasAnyMacro(p: ProductRow): boolean {

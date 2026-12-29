@@ -89,3 +89,17 @@ describe('aggregateAmounts', () => {
     expect(aggregateAmounts([custom(2, 'Cloves'), custom(3, 'cloves')]).qty).toBe('5 Cloves');
   });
 });
+
+describe('aggregateAmounts — repeats', () => {
+  it('says each note once', () => {
+    expect(aggregateAmounts([note('for the pan'), note('For the pan'), note('for roasting'), note('for the pan')]).qty)
+      .toBe('for the pan, for roasting');
+  });
+  it('adds a unit and its plural together', () => {
+    expect(aggregateAmounts([custom(3, 'lime'), custom(2, 'limes')]).qty).toBe('5 limes');
+    expect(aggregateAmounts([custom(1, 'bunches'), custom(1, 'bunch')]).qty).toBe('2 bunches');
+  });
+  it('uses the singular for one or less', () => {
+    expect(aggregateAmounts([custom(0.5, 'limes'), custom(0.5, 'lime')]).qty).toBe('1 lime');
+  });
+});

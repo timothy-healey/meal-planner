@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 const recipe = (id: string, title: string, meal_type: string, ...items: string[]) => ({
   id, title, meal_type, servings: 2, calories_per_serve: 500, protein_per_serve_g: 40,
@@ -19,6 +20,7 @@ const mockState = {
 };
 
 jest.mock('../../hooks/useRecipes', () => ({ useRecipes: () => ({ recipes: mockState.recipes, loading: false }) }));
+jest.mock('../../hooks/useProductMap', () => ({ useProductMap: () => null }));
 jest.mock('../../hooks/usePlan', () => ({ usePlan: () => ({ plan: null, loading: false }) }));
 jest.mock('../../hooks/useInPlanRecipes', () => ({ useInPlanRecipes: () => mockState.inPlan }));
 jest.mock('../../hooks/useImportRecipes', () => ({
@@ -104,5 +106,20 @@ describe('RecipesScreen filters', () => {
     s.rerender(<RecipesScreen />);
     expect(s.queryByLabelText('This week')).toBeNull();
     expect(s.titles()).toEqual(TITLES);
+  });
+});
+
+describe('RecipesScreen adding', () => {
+  it('offers each way to add a recipe', () => {
+    const push = jest.spyOn(router, 'push');
+    const s = render(<RecipesScreen />);
+    fireEvent.press(s.getByLabelText('Add recipe'));
+    fireEvent.press(s.getByLabelText('Paste a link or text'));
+    expect(push).toHaveBeenLastCalledWith('/new-recipe');
+    fireEvent.press(s.getByLabelText('Add recipe'));
+    fireEvent.press(s.getByLabelText('Type it in'));
+    expect(push).toHaveBeenLastCalledWith('/new-recipe?mode=type');
+    fireEvent.press(s.getByLabelText('Add recipe'));
+    expect(s.getByLabelText('Import a file')).toBeTruthy();
   });
 });

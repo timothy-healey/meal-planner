@@ -229,6 +229,16 @@ describe('usePurchaseHistory', () => {
     ]));
   });
 
+  it('confirmShop only removes items on the receipt, before their purchases stop being pending', async () => {
+    const { result } = renderHook(() => usePurchaseHistory('p1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await result.current.confirmShop('p1'); });
+    const calls = mockDb.runAsync.mock.calls.map((c: any[]) => c[0] as string);
+    const del = calls.findIndex((c) => c.includes('DELETE FROM shopping_items'));
+    expect(calls[del]).toMatch(/LOWER\(name\) IN \(\s*SELECT LOWER\(item_name\) FROM purchase_history\s+WHERE plan_id = \? AND status = 'pending'/);
+    expect(del).toBeLessThan(calls.findIndex((c) => c.includes('UPDATE purchase_history')));
+  });
+
   it('addRecord resolves store by (chain, branch) tuple', async () => {
     mockDb.getFirstAsync.mockImplementation(async (sql: string, params: any[]) => {
       expect(sql).toMatch(/LOWER\(chain\) = LOWER\(\?\)/);

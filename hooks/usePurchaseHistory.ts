@@ -143,12 +143,18 @@ export function usePurchaseHistory(planId: string | null) {
   const confirmShop = useCallback(async (planIdArg: string) => {
     await db.runAsync('BEGIN');
     try {
+      // Only what's on the receipt. Items ticked in Quick mode have no purchase,
+      // so they stay in the basket. This reads the pending rows, so it goes first.
       await db.runAsync(
-        "UPDATE purchase_history SET status = 'confirmed' WHERE plan_id = ? AND status = 'pending'",
-        [planIdArg],
+        `DELETE FROM shopping_items WHERE plan_id = ? AND is_checked = 1
+           AND LOWER(name) IN (
+             SELECT LOWER(item_name) FROM purchase_history
+             WHERE plan_id = ? AND status = 'pending'
+           )`,
+        [planIdArg, planIdArg],
       );
       await db.runAsync(
-        'DELETE FROM shopping_items WHERE plan_id = ? AND is_checked = 1',
+        "UPDATE purchase_history SET status = 'confirmed' WHERE plan_id = ? AND status = 'pending'",
         [planIdArg],
       );
       await db.runAsync('COMMIT');

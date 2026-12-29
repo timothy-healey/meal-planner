@@ -42,4 +42,24 @@ describe('macrosPerServe', () => {
   it('ignores a link to a product that is gone', () => {
     expect(macrosPerServe(recipe([tagged]), new Map()).cal).toBe(660);
   });
+
+  describe('when the recipe gives no calories', () => {
+    const chicken = { item: 'Chicken breast', amount: { kind: 'measured', value: 400, unit: 'g' } } as Ingredient;
+    const blank = (ingredients: Ingredient[]) => ({ ...recipe(ingredients), calories_per_serve: 0, protein_per_serve_g: 0 });
+
+    it('estimates them from the ingredients and says so', () => {
+      expect(macrosPerServe(blank([chicken]), new Map())).toEqual({
+        cal: 98, protein_g: 23, carbs_g: 0, fat_g: 1, estimated: true,
+      });
+    });
+
+    it('keeps the protein the recipe gives', () => {
+      expect(macrosPerServe({ ...blank([chicken]), protein_per_serve_g: 30 }, new Map()).protein_g).toBe(30);
+    });
+
+    it('stays at zero when it cannot be estimated', () => {
+      const odd = { ...chicken, item: 'Dragonfruit' };
+      expect(macrosPerServe(blank([odd]), new Map())).toEqual({ cal: 0, protein_g: 0, carbs_g: null, fat_g: null });
+    });
+  });
 });

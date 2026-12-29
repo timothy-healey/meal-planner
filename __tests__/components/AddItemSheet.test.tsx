@@ -132,3 +132,14 @@ describe('AddItemSheet — edit mode', () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 });
+
+describe('AddItemSheet — quantity', () => {
+  it('starts empty, so typing 2 gives 2, and saves 1 when left blank', () => {
+    const onAdd = jest.fn();
+    const s = render(<AddItemSheet visible categories={CATEGORIES} onAdd={onAdd} onClose={jest.fn()} />);
+    expect(s.getByLabelText('Quantity').props.value).toBe('');
+    fireEvent.changeText(s.getByLabelText('Item name'), 'Milk');
+    fireEvent.press(s.getByLabelText('Add to list'));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: 'Milk', qty: '1' }));
+  });
+});

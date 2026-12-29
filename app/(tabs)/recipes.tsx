@@ -1,7 +1,8 @@
 import { router } from "expo-router";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
+import { AddRecipeSheet } from "../../components/AddRecipeSheet";
 import { BatchPlanBanner } from "../../components/BatchPlanBanner";
 import { RecipeCard } from "../../components/RecipeCard";
 import { AppText } from "../../components/ui/AppText";
@@ -13,6 +14,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { RecipesSkeleton } from "../../components/ui/RecipesSkeleton";
 import { colors, spacing } from "../../constants/tokens";
 import { usePlan } from "../../hooks/usePlan";
+import { useProductMap } from "../../hooks/useProductMap";
 import { useRecipes } from "../../hooks/useRecipes";
 import { useInPlanRecipes } from "../../hooks/useInPlanRecipes";
 import { useImportRecipes } from "../../hooks/useImportRecipes";
@@ -26,8 +28,10 @@ const KNOWN_MEAL_TYPES = new Set(MEAL_TYPE_ORDER);
 export default function RecipesScreen() {
   const { plan, loading: planLoading } = usePlan();
   const { recipes, loading: recipesLoading } = useRecipes();
+  const products = useProductMap();
   const inPlanIds = useInPlanRecipes(plan);
   const { importRecipes, status } = useImportRecipes();
+  const [adding, setAdding] = useState(false);
 
   const filters = useRecipeFilters(recipes, inPlanIds);
   const { query, meal, protein, thisWeek, shown, searching, filtering } = filters;
@@ -69,9 +73,9 @@ export default function RecipesScreen() {
         <Row justify="space-between" align="center">
           <AppText weight="extrabold" size="2xl" color="onGreen">Recipes</AppText>
           <HeaderAction
-            label="Import recipes"
-            icon="book-outline"
-            onPress={importRecipes}
+            label="Add recipe"
+            icon="add"
+            onPress={() => setAdding(true)}
             disabled={status.type === "loading"}
           />
         </Row>
@@ -86,6 +90,13 @@ export default function RecipesScreen() {
       ) : status.type === "loading" && status.message ? (
         <AppText color="textSecondary" style={styles.status}>{status.message}</AppText>
       ) : null}
+      <AddRecipeSheet
+        visible={adding}
+        onPaste={() => { setAdding(false); router.push("/new-recipe"); }}
+        onType={() => { setAdding(false); router.push("/new-recipe?mode=type"); }}
+        onImportFile={() => { setAdding(false); importRecipes(); }}
+        onClose={() => setAdding(false)}
+      />
     </>
   );
 
@@ -94,6 +105,7 @@ export default function RecipesScreen() {
       key={recipe.id}
       recipe={recipe}
       inPlan={inPlanIds.has(recipe.id)}
+      products={products ?? undefined}
       onPress={() => router.push(`/recipe/${recipe.id}`)}
     />
   );

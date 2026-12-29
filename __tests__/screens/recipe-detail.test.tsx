@@ -622,3 +622,16 @@ describe('RecipeDetailScreen — delete', () => {
     expect(router.back).toHaveBeenCalled();
   });
 });
+
+describe('RecipeDetail — small screens fixes', () => {
+  it('labels back neutrally, since a recipe opens from several places', () => {
+    mockRecipesState.current = [{ ...mockRecipeBase }];
+    const s = render(<RecipeDetailScreen />);
+    expect(s.getByText('‹ Back')).toBeTruthy();
+  });
+  it('says so when there is no method', () => {
+    mockRecipesState.current = [{ ...mockRecipeBase, method_steps: [] }];
+    const s = render(<RecipeDetailScreen />);
+    expect(s.getByText('No method for this recipe.')).toBeTruthy();
+  });
+});

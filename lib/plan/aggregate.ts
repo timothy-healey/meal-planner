@@ -1,5 +1,6 @@
 import type { Amount } from '../../meal_plan.types';
 import { formatAmount } from '../amount';
+import { singular } from '../singular';
 
 export interface AggregatedAmount {
   qty: string;
@@ -30,20 +31,25 @@ export function aggregateAmounts(amounts: Amount[]): AggregatedAmount {
   let grams = 0;
   let millilitres = 0;
   let counts = 0;
-  const customs = new Map<string, { unit: string; value: number }>();
-  const notes: string[] = [];
+  const customs = new Map<string, { one?: string; many?: string; value: number }>();
+  // By lower case, so a note several recipes share is said once.
+  const notes = new Map<string, string>();
 
   for (const a of amounts) {
     if (a.kind === 'note') {
-      if (a.text.trim()) notes.push(a.text.trim());
+      const text = a.text.trim();
+      if (text && !notes.has(text.toLowerCase())) notes.set(text.toLowerCase(), text);
       continue;
     }
     if (a.kind === 'custom') {
-      const key = a.unit.trim().toLowerCase();
-      const entry = customs.get(key);
-      // First spelling seen wins the label; later ones only add their value.
-      if (entry) entry.value += a.value;
-      else customs.set(key, { unit: a.unit.trim(), value: a.value });
+      const unit = a.unit.trim();
+      const key = unit.toLowerCase().split(/\s+/).map(singular).join(' ');
+      const entry = customs.get(key) ?? { value: 0 };
+      entry.value += a.value;
+      // "lime" and "limes" are one unit. Keep the first spelling of each for the label.
+      if (unit.toLowerCase() === key) entry.one ??= unit;
+      else entry.many ??= unit;
+      customs.set(key, entry);
       continue;
     }
     switch (a.unit) {
@@ -72,10 +78,11 @@ export function aggregateAmounts(amounts: Amount[]): AggregatedAmount {
   }
   for (const key of [...customs.keys()].sort()) {
     const c = customs.get(key)!;
-    parts.push(formatAmount({ kind: 'custom', value: round2(c.value), unit: c.unit }));
+    const unit = (c.value > 1 ? c.many ?? c.one : c.one ?? c.many)!;
+    parts.push(formatAmount({ kind: 'custom', value: round2(c.value), unit }));
   }
 
-  const joinedNotes = notes.join(', ');
+  const joinedNotes = [...notes.values()].join(', ');
 
   // Nothing summable: the note *is* the quantity.
   if (parts.length === 0) {

@@ -289,7 +289,7 @@ export default function ShopScreen() {
 
           {showClearCta && (
             <TouchableOpacity
-              style={styles.completeCta}
+              style={[styles.completeCta, styles.clearCta]}
               onPress={handleClearBasketPress}
               activeOpacity={0.85}
               accessibilityRole="button"
@@ -432,6 +432,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     marginTop: spacing[1],
   },
+  clearCta: { justifyContent: 'center' },
   body: { flex: 1 },
   bodyContent: { paddingBottom: 100 },
   fab: {
