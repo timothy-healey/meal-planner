@@ -14,6 +14,8 @@ import { TextField } from './ui/TextField';
 import { colors, spacing } from '../constants/tokens';
 import { formatAmount } from '../lib/amount';
 import { missingToSave, sortLine, thingsToCheck, type DraftForm } from '../lib/import/draft/form';
+import { estimateNutrition } from '../lib/nutrition/estimate';
+import { estimateNote } from '../lib/nutrition/note';
 import { parseAmount } from '../lib/import/draft/ingredientLine';
 
 const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']] as const;
@@ -37,6 +39,8 @@ export function CheckRecipe({ form, onChange, onSave, saving, onSeeOriginal }: P
   const set = (change: Partial<DraftForm>) => onChange({ ...form, ...change });
   const left = thingsToCheck(form);
   const missing = missingToSave(form);
+  const estimate = Number(form.calories) > 0 ? null : estimateNutrition(form.ingredients, Number(form.servings));
+  const note = estimate && estimateNote(estimate);
 
   const numberField = (label: string, key: 'servings' | 'prep' | 'cook' | 'calories' | 'protein') => (
     <TextField
@@ -121,6 +125,16 @@ export function CheckRecipe({ form, onChange, onSave, saving, onSeeOriginal }: P
           {numberField('Calories per serve', 'calories')}
           {numberField('Protein per serve (g)', 'protein')}
         </View>
+        {note && (
+          <View>
+            {estimate?.perServe && (
+              <AppText weight="semibold" size="sm" color="textPrimary">
+                {`About ${estimate.perServe.cal} cal and ${form.protein || estimate.perServe.protein_g}g protein per serve`}
+              </AppText>
+            )}
+            <AppText weight="regular" size="sm" color="textSecondary">{note}</AppText>
+          </View>
+        )}
 
         {form.unsorted.length > 0 && (
           <View style={styles.cards}>

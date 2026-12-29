@@ -153,4 +153,17 @@ describe('NewRecipeScreen', () => {
     fireEvent.press(s.getByText('+ Add ingredient'));
     expect(dismiss).toHaveBeenCalled();
   });
+
+  it('shows estimated calories until some are typed in', () => {
+    mockParams.mode = 'type';
+    const s = render(<NewRecipeScreen />);
+    fireEvent.changeText(s.getByLabelText('Serves'), '2');
+    fireEvent.press(s.getByText('+ Add ingredient'));
+    fireEvent.changeText(s.getByLabelText('Ingredient'), 'Chicken breast');
+    fireEvent.changeText(s.getByLabelText('Amount'), '400 g');
+    fireEvent.press(s.getByText('Done'));
+    expect(s.getByText('About 196 cal and 45g protein per serve')).toBeTruthy();
+    fireEvent.changeText(s.getByLabelText('Calories per serve'), '250');
+    expect(s.queryByText(/^About/)).toBeNull();
+  });
 });

@@ -31,6 +31,8 @@ import { useInPlanRecipes } from '../../hooks/useInPlanRecipes';
 import { useProducts } from '../../hooks/useProducts';
 import { useRecipeIngredients } from '../../hooks/useRecipeIngredients';
 import { rollupMacros } from '../../lib/rollupMacros';
+import { estimateNutrition } from '../../lib/nutrition/estimate';
+import { estimateNote } from '../../lib/nutrition/note';
 import { formatAmount } from '../../lib/amount';
 import { formatCookTime } from '../../lib/format';
 import { completenessLabel } from '../../lib/recipes/completeness';
@@ -117,7 +119,13 @@ export default function RecipeDetailScreen() {
   const sourceText = `${creator ? `${creator.startsWith('@') ? creator : `@${creator}`} · ` : ''}Open original`;
   const rollup = rollupMacros(recipe.ingredients, links, recipe.servings);
   // As in `macrosPerServe`: a part total can be far too low, so it never stands in for the recipe's own numbers.
-  const totals = rollup && !rollup.isPartial ? rollup.perServe : null;
+  const counted = rollup && !rollup.isPartial ? rollup.perServe : null;
+  const estimate = counted || recipe.calories_per_serve > 0 ? null : estimateNutrition(recipe.ingredients, recipe.servings);
+  const estimated = estimate?.perServe
+    && { ...estimate.perServe, protein_g: recipe.protein_per_serve_g || estimate.perServe.protein_g };
+  const totals = counted ?? estimated ?? null;
+  const about = estimated ? 'About ' : '';
+  const note = estimate && estimateNote(estimate);
 
   const editingIngredient =
     sheet?.mode === 'edit' ? recipe.ingredients[sheet.index] ?? null : null;
@@ -250,7 +258,7 @@ export default function RecipeDetailScreen() {
 
   const handleCopy = async () => {
     const macroStr = totals
-      ? `Serves ${recipe.servings} | ${Math.round(totals.cal)} kcal | P ${Math.round(totals.protein_g)}g | C ${Math.round(totals.carbs_g)}g | F ${Math.round(totals.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
+      ? `Serves ${recipe.servings} | ${about}${Math.round(totals.cal)} kcal | P ${Math.round(totals.protein_g)}g | C ${Math.round(totals.carbs_g)}g | F ${Math.round(totals.fat_g)}g | ${recipe.cook_method} | ${timeLabel}`
       : [
           `Serves ${recipe.servings}`,
           recipe.calories_per_serve > 0 && `${recipe.calories_per_serve} kcal`,
@@ -358,7 +366,7 @@ export default function RecipeDetailScreen() {
               <>
                 <View style={styles.pill}>
                   <AppText weight="bold" size="2xs" color="onGreen">
-                    {Math.round(totals.cal)} kcal
+                    {about}{Math.round(totals.cal)} kcal
                   </AppText>
                 </View>
                 <View style={styles.pill}>
@@ -412,6 +420,7 @@ export default function RecipeDetailScreen() {
               </View>
             )}
           </View>
+          {note ? <AppText weight="regular" color="onGreenSubtle" size="xs">{note}</AppText> : null}
         </View>
 
         <View style={styles.section}>

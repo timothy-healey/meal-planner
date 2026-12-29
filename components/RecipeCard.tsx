@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { TouchableOpacity, View, StyleSheet } from 'react-native';
 import { AppText } from './ui/AppText';
 import { RecipeThumb } from './RecipeThumb';
 import { colors, spacing, radius, shadow, font } from '../constants/tokens';
 import { formatCookTime } from '../lib/format';
 import { completenessLabel } from '../lib/recipes/completeness';
+import { macrosPerServe } from '../lib/recipes/macrosPerServe';
 import type { Recipe } from '../hooks/useRecipes';
 
 interface Props {
@@ -14,9 +15,12 @@ interface Props {
   inPlan?: boolean;
 }
 
+const NO_PRODUCTS = new Map();
+
 export function RecipeCard({ recipe, onPress, inPlan = false }: Props) {
   const timeLabel = formatCookTime(recipe.prep_minutes, recipe.cook_minutes);
 
+  const macros = useMemo(() => macrosPerServe(recipe, NO_PRODUCTS), [recipe]);
   const caveat = completenessLabel(recipe.completeness ?? null);
 
   return (
@@ -40,19 +44,19 @@ export function RecipeCard({ recipe, onPress, inPlan = false }: Props) {
         )}
         <AppText weight="bold" color="textPrimary" size="lg">{recipe.title}</AppText>
         <View style={styles.stats}>
-          {/* Zero means the recipe didn't say. */}
-          {recipe.calories_per_serve > 0 ? (
+          {/* Zero means the recipe didn't say and it couldn't be estimated. */}
+          {macros.cal > 0 ? (
             <AppText weight="semibold" color="orange" size="sm">
-              {recipe.calories_per_serve} cal
+              {macros.estimated ? 'About ' : ''}{macros.cal} cal
             </AppText>
           ) : (
             <AppText weight="regular" color="textTertiary" size="sm">No calories yet</AppText>
           )}
-          {recipe.protein_per_serve_g > 0 && (
+          {macros.protein_g > 0 && (
             <>
               <AppText weight="regular" color="textTertiary" size="sm"> · </AppText>
               <AppText weight="semibold" color="textSecondary" size="sm">
-                {recipe.protein_per_serve_g}g protein
+                {macros.protein_g}g protein
               </AppText>
             </>
           )}

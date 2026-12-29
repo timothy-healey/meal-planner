@@ -31,7 +31,7 @@ const MIN_SERVES = 1;
 const COMMIT_DELAY_MS = 400;
 
 function MacroLine({ macros }: { macros: MacrosPerServe }) {
-  // Zero means the recipe didn't say.
+  // Zero means the recipe didn't say and it couldn't be estimated.
   if (macros.cal === 0) {
     return <AppText weight="semibold" size="xs" color="textSecondary">No calories yet</AppText>;
   }
@@ -42,7 +42,7 @@ function MacroLine({ macros }: { macros: MacrosPerServe }) {
   ].join(' · ');
   return (
     <AppText weight="semibold" size="xs" color="textSecondary">
-      <AppText weight="semibold" size="xs" color="orange">{`${macros.cal} cal`}</AppText>
+      <AppText weight="semibold" size="xs" color="orange">{`${macros.estimated ? 'About ' : ''}${macros.cal} cal`}</AppText>
       {` · ${rest} per serve`}
     </AppText>
   );

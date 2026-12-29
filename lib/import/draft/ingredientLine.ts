@@ -23,10 +23,11 @@ const MISREAD_UNITS: Record<string, string> = {
 const COUNTED = /^(slices?|cloves?|cans?|tins?|bunch(?:es)?|sticks?|pieces?|sprigs?|rashers?|fillets?|packets?|heads?|stalks?|handfuls?|pinch(?:es)?|scoops?|packs?|bags?|jars?)\b/i;
 const NUMBER = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?`;
 const LEADING = new RegExp(String.raw`^(${NUMBER})(?:\s*[-–]\s*(${NUMBER}))?\s*(.*)$`);
-const PACK = new RegExp(String.raw`^(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b\s*(.*)$`, 'i');
+const PACK = new RegExp(String.raw`^(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(ounces?|oz|kg|g|ml|l)\b\.?\s*(.*)$`, 'i');
 /** A pack with its size: "2 (15-ounce) cans", "3 15-ounce cans", "1 (400 g) tin". */
-const SIZED = /^(\d+)\s+(?:\((\d+(?:\.\d+)?)[\s-]*(ounces?|oz|kg|g|ml|l)\)|(\d+(?:\.\d+)?)[\s-]*(ounces?|oz|kg|g|ml|l)(?=\s+(?:cans?|tins?|packets?|packs?|jars?|bags?)\b))\s*(.*)$/i;
-const CONTAINER = /^(?:tins?|cans?|packets?|packs?|jars?|bags?)\s+(?:of\s+)?/i;
+const SIZED = /^(\d+\/\d+|\d+)\s+(?:\((\d+(?:\.\d+)?)[\s-]*(ounces?|oz|kg|g|ml|l)\)|(\d+(?:\.\d+)?)[\s-]*(ounces?|oz|kg|g|ml|l)\.?(?=\s+(?:cans?|tins?|packets?|packages?|packs?|jars?|bags?)\b))\s*(.*)$/i;
+const toNumber = (s: string) => { const [n, d = 1] = s.split('/').map(Number); return n / d; };
+const CONTAINER = /^(?:tins?|cans?|packets?|packages?|packs?|jars?|bags?)\s+(?:of\s+)?/i;
 const CUPS_IN_A_QUART = 4;
 const LOOSE = /^((?:an?\s+)?(?:small\s+|large\s+|good\s+|big\s+|generous\s+)?(?:pinch|handful|splash|dash|drizzle|sprinkle|sprinkling|squeeze|couple|knob))\s+(?:of\s+)?(.+)$/i;
 const TRAILING = /^(.+?),?\s+((?:to|for)\s+(?:taste|serve|serving|garnish|finish|drizzle))$/i;
@@ -36,6 +37,32 @@ export const stripBullet = (line: string) => line.trim().replace(/^[•·●▪*
 
 const tidyFractions = (line: string) =>
   line.replace(/(\d)\s*(?=[½¼¾⅓⅔⅛])/g, '$1 ').replace(/[½¼¾⅓⅔⅛]/g, (f) => FRACTIONS[f]);
+
+const UNIT_WORD = String.raw`(?:${Object.keys(UNITS).join('|')}|quarts?)`;
+const RANGE = String.raw`(?:${NUMBER})(?:\s*[-–]\s*(?:${NUMBER}))?`;
+/** The same amount again in other units: the "/ 1 lb" of "500g / 1 lb". */
+const SECOND_UNIT = new RegExp(String.raw`^(${RANGE}\s*${UNIT_WORD})\s*\/\s*(?:${RANGE}\s*)?${UNIT_WORD}\b\.?`, 'i');
+const PACKED = new RegExp(String.raw`^(${RANGE}\s+)(?:(?:lightly|tightly|firmly|loosely)\s+)?(?:packed|heaped|heaping|level)\s+(?=${UNIT_WORD}\b)`, 'i');
+
+/** Drops pointers to the recipe's notes, and the stray brackets some recipe plugins put around the preparation. */
+const tidyNotes = (line: string) =>
+  line
+    .replace(/\((?:[^()$]*,\s*)?\$[\d.]+\)/g, '') // what it cost
+    .replace(/\(\s*(?:see\s+)?notes?\b[\s\d&,]*\)/gi, '')
+    .replace(/,?\s*(?:see\s+)?\bnotes?\s+\d[\s\d&]*(?=\))/gi, '')
+    .replace(/\(\s*\(([^()]*)\)\s*\)/g, '($1)')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s*\(\s*,\s*((?:[^()]|\([^()]*\))*)\)/g, ', $1')
+    .replace(/\s+([,)])/g, '$1');
+
+const tidyLine = (line: string) =>
+  tidyNotes(tidyFractions(stripBullet(line)))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(\S+(?: \d+\/\d+)? ?(?:cups?|tbsp|tsp))\+(?=\s+[a-z])/i, '$1')
+    .replace(/^(\S+ ?(?:cups?|tbsp|tsp))\s*\+\s*(?=\d)/i, '$1 plus ')
+    .replace(SECOND_UNIT, '$1')
+    .replace(PACKED, '$1');
 
 /** Whether a line opens with an amount, exact ("2 tbsp") or loose ("a pinch of"). */
 export function startsWithAmount(line: string): boolean {
@@ -48,7 +75,7 @@ const TABLESPOON_ML = 15;
 
 /** Splits "2 tbsp olive oil" into an amount and a name, and says when a person should check it. */
 export function parseIngredientLine(line: string, tablespoonMl = TABLESPOON_ML): DraftIngredient {
-  const text = tidyFractions(stripBullet(line)).replace(/\s+/g, ' ');
+  const text = tidyLine(line);
   const done = (item: string, amount: Amount, check?: string): DraftIngredient =>
     ({ item: item.trim(), amount, source: line, ...(check ? { check } : {}) });
 
@@ -59,7 +86,7 @@ export function parseIngredientLine(line: string, tablespoonMl = TABLESPOON_ML):
       ? pack.slice(1)
       : [sized![1], sized![2] ?? sized![4], sized![3] ?? sized![5], sized![6]];
     const each = parseAmountString(`${size} ${UNITS[unit.toLowerCase()]}`);
-    const amount = each.kind === 'note' ? each : { ...each, value: each.value * Number(count) };
+    const amount = each.kind === 'note' ? each : { ...each, value: Math.round(each.value * toNumber(count) * 100) / 100 };
     return done(name.replace(CONTAINER, ''), amount);
   }
 
